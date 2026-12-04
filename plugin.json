@@ -1,0 +1,11 @@
+{
+  "name": "bright-rainbow",
+  "displayName": "Bright Rainbow",
+  "description": "Slingshot thinking-effort slider inside the Model Selector, plus live 5-hour and weekly quota chips in the composer.",
+  "version": "0.1.0",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Zaid Hossain"
+  },
+  "keywords": ["effort", "quota", "model-selector", "ui"]
+}

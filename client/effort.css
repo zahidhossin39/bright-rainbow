@@ -1,0 +1,102 @@
+:host {
+  all: initial;
+  display: block;
+  contain: layout style;
+  --surface: #17171a;
+  --border: #232329;
+  --label: #8a8a93;
+  --value: #f4f4f6;
+  --rail: #2e2e36;
+  --fill: #f4f4f6;
+  --fill-dim: #52525c;
+  --knob: #f4f4f6;
+  --knob-halo: rgba(244, 244, 246, 0.1);
+  --accent: #6366f1;
+  --tether: #5e60f6;
+  --halo: rgba(99, 102, 241, 0.36);
+  --spark: #9397ff;
+  --arc: 99, 102, 241;
+  --stop: #6b6b75;
+  --stop-on: #f4f4f6;
+}
+:host([data-theme="light"]) {
+  --surface: #f7f7f9;
+  --border: #e4e4e9;
+  --label: #6b6b75;
+  --value: #18181b;
+  --rail: #d9d9e0;
+  --fill: #18181b;
+  --fill-dim: #a1a1aa;
+  --knob: #18181b;
+  --knob-halo: rgba(24, 24, 27, 0.1);
+  --stop: #8a8a93;
+  --stop-on: #18181b;
+}
+
+.card {
+  margin: 6px 6px 4px;
+  padding: 10px 16px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: 12px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hdr { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.lbl { color: var(--label); font-size: 12px; }
+.val {
+  color: var(--value);
+  font: 500 12px/1.3 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  transition: color 120ms ease;
+}
+.val.is-active { color: var(--accent); }
+
+.stage { position: relative; outline: none; }
+.stage:focus-visible { box-shadow: 0 0 0 1px var(--accent); border-radius: 6px; }
+.hit { position: absolute; left: 0; right: 0; height: 20px; cursor: pointer; display: flex; align-items: center; }
+.rail { position: relative; width: 100%; height: 2px; background: var(--rail); border-radius: 1px; }
+.fill { position: absolute; left: 0; top: 0; height: 2px; background: var(--fill); border-radius: 1px; }
+.fill.is-dim { background: var(--fill-dim); }
+.dot {
+  position: absolute; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+  border-radius: 50%; background: var(--rail);
+}
+.dot.is-reached { background: var(--fill); }
+.dot.is-dim { background: var(--fill-dim); }
+
+.ov { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.arc { fill: rgb(var(--arc)); }
+.tick { fill: var(--accent); }
+.ticklbl { fill: var(--accent); font: 500 10px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.tether { stroke: var(--tether); stroke-width: 1.5; stroke-linecap: round; }
+.orbhalo { fill: rgba(94, 96, 246, 0.2); }
+.orb { fill: var(--tether); }
+.p1 { fill: var(--halo); }
+.p2 { fill: var(--accent); }
+.p3 { fill: #ffffff; }
+.ring { fill: none; stroke: var(--accent); }
+.spark { fill: var(--spark); }
+.icore { fill: var(--accent); }
+.knob { fill: var(--knob); }
+.khalo { fill: var(--knob-halo); }
+
+.thumb {
+  position: absolute; top: 42px; width: 28px; height: 28px; margin-left: -14px;
+  padding: 0; border: 0; background: transparent; cursor: grab; touch-action: none;
+}
+.thumb.is-grabbing { cursor: grabbing; }
+.is-fixed .thumb, .is-fixed .hit { cursor: default; }
+
+.labels { position: relative; height: 18px; }
+.stop {
+  position: absolute; top: 0;
+  padding: 1px 4px; border: 0; border-radius: 4px; background: transparent;
+  color: var(--stop); font: 11px/16px system-ui, -apple-system, "Segoe UI", sans-serif;
+  cursor: pointer; white-space: nowrap;
+}
+.stop:hover { color: var(--stop-on); }
+.stop.is-selected { color: var(--stop-on); font-weight: 600; }
+.stop.is-target { color: var(--accent); }
+.stop:disabled { opacity: 0.4; cursor: default; }

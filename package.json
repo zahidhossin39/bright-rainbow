@@ -1,0 +1,18 @@
+{
+  "name": "bright-rainbow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Antigravity plugin: slingshot effort slider + 5h/weekly quota chips via a zero-dependency Node sidecar.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node tests/e2e.mjs",
+    "dev": "node daemon/main.mjs --dev",
+    "inject": "node daemon/main.mjs --once",
+    "state": "node daemon/main.mjs --state",
+    "remove": "node daemon/main.mjs --remove",
+    "validate": "agy plugin validate --strict .",
+    "install-plugin": "node daemon/main.mjs --install",
+    "uninstall-plugin": "node daemon/main.mjs --uninstall"
+  }
+}

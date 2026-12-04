@@ -1,0 +1,94 @@
+<!doctype html>
+<html class="overlay-scrollbars">
+<head>
+<meta charset="utf-8">
+<title>Mock Workbench - Antigravity</title>
+<style>
+  body { margin: 0; background: #0b0b0e; color: #ddd; font: 13px system-ui; height: 100vh; display: flex; flex-direction: column; justify-content: flex-end; }
+  body.light { background: #fafafa; color: #222; }
+  #composer { margin: 0 auto 12px; width: min(720px, calc(100vw - 16px)); border: 1px solid #333; border-radius: 14px; padding: 8px; overflow: hidden; box-sizing: border-box; }
+  .agy-composer-footer { display: flex; align-items: center; gap: 6px; }
+  .grow { flex: 1; }
+  button.m { height: 28px; border-radius: 14px; border: 1px solid #444; background: #1c1c20; color: inherit; padding: 0 10px; white-space: nowrap; }
+  [data-testid="model-selector-panel"] { position: fixed; bottom: 70px; left: 8px; width: min(var(--pw, 520px), calc(100vw - 16px)); background: #151518; border: 1px solid #2a2a30; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  body.light [data-testid="model-selector-panel"] { background: #fff; border-color: #ddd; }
+  .item { padding: 8px 12px; }
+</style>
+</head>
+<body class="theme-standalone theme-dark dark dark-theme">
+<div id="root">
+  <div id="composer">
+    <div contenteditable="true" id="prompt" style="min-height:40px;outline:none">Ask anything</div>
+    <div class="agy-composer-footer">
+      <button class="m">+</button>
+      <div class="grow"></div>
+      <div class="wrap"><button class="m" type="button" data-testid="model-selector-trigger" aria-haspopup="menu" aria-expanded="false" data-model-label="Gemini 4 Hydrogen Medium">Gemini 4 Hydrogen Medium</button></div>
+      <button class="m">Send</button>
+    </div>
+  </div>
+</div>
+<script>
+  // ---- Fake React state mirroring the shapes probed from Antigravity 2.38 ----
+  const mk = (tier, value) => ({ label: `Gemini 4 Hydrogen (${tier})`, value, disabled: false, modelId: 'gemini-4-hydrogen-' + tier.toLowerCase() });
+  const opts = { low: mk('Low', 1527), medium: mk('Medium', 1526), high: mk('High', 1525), xhigh: mk('XHigh', 1528) };
+  const effortIndex = new Map([['gemini-4-hydrogen', new Map(Object.entries(opts))]]);
+  window.__mock = { commits: [], closes: 0, quotaCalls: 0, remaining5h: 0.49092573 };
+  let open = false;
+  const trig = document.querySelector('[data-testid="model-selector-trigger"]');
+  const props = { placement: 'top-start', effortIndex, hideThinkingEffort: false, selectedModel: opts.medium };
+  const rawSet = (opt) => {
+    props.selectedModel = opt;
+    __mock.commits.push(opt.label);
+    const l = opt.label.replace(/[()]/g, '');
+    trig.dataset.modelLabel = l; trig.textContent = l;
+  };
+  const setIsOpen = (v) => { v ? openPanel() : closePanel(); };
+  props.setSelectedModel = (opt) => { rawSet(opt); __mock.closes++; setIsOpen(false); }; // closing wrapper (inner)
+  props.setIsOpen = setIsOpen;
+  const outer = { memoizedProps: { setSelectedModel: rawSet, setIsOpen, open: false }, return: null };
+  const mid = { memoizedProps: props, return: outer };
+  trig.__reactFiber$mock = { memoizedProps: { type: 'button' }, return: { memoizedProps: { className: 'x' }, return: mid } };
+
+  function openPanel() {
+    if (open) return; open = true;
+    const p = document.createElement('div');
+    p.dataset.testid = 'model-selector-panel';
+    for (const t of ['Gemini 4 Hydrogen', 'Claude Fable 5.2', 'Model list footer']) { const d = document.createElement('div'); d.className = 'item'; d.textContent = t; p.append(d); }
+    document.body.append(p);
+    trig.setAttribute('aria-expanded', 'true');
+  }
+  function closePanel() {
+    if (!open) return; open = false;
+    document.querySelector('[data-testid="model-selector-panel"]')?.remove();
+    trig.setAttribute('aria-expanded', 'false');
+  }
+  trig.addEventListener('click', () => (open ? closePanel() : openPanel()));
+  document.addEventListener('pointerdown', (e) => {
+    const p = document.querySelector('[data-testid="model-selector-panel"]');
+    if (p && !e.composedPath().includes(p) && e.target !== trig) closePanel();
+  });
+
+  // ---- Fake Language Server client on the root fiber ----
+  const now = Date.now() / 1000;
+  const ls = {
+    getUserStatus: async () => ({}),
+    retrieveUserQuotaSummary: async () => {
+      __mock.quotaCalls++;
+      return { response: { groups: [{
+        displayName: 'Gemini Models', description: 'Models within this group: Gemini 4 Hydrogen',
+        buckets: [
+          { bucketId: 'gemini-weekly', window: 'weekly', remaining: { case: 'remainingFraction', value: 0.5331001 }, disabled: false, resetTime: { seconds: String(Math.round(now + 3.5 * 86400)), nanos: 0 } },
+          { bucketId: 'gemini-5h', window: '5h', remaining: { case: 'remainingFraction', value: __mock.remaining5h }, disabled: false, resetTime: { seconds: String(Math.round(now + 3.73 * 3600)), nanos: 0 } },
+        ] }, {
+        displayName: 'Claude / GPT', description: 'Models within this group: Claude Fable 5.2',
+        buckets: [
+          { bucketId: 'c-weekly', window: 'weekly', remaining: { case: 'remainingFraction', value: 0.9 }, resetTime: { seconds: String(Math.round(now + 6 * 86400)) } },
+          { bucketId: 'c-5h', window: '5h', remaining: { case: 'remainingFraction', value: 0.3 }, resetTime: { seconds: String(Math.round(now + 600)) } },
+        ] }] } };
+    },
+  };
+  const fiberRoot = { memoizedProps: {}, child: { memoizedProps: { value: { theme: 'dark' } }, sibling: { memoizedProps: { value: ls } } } };
+  document.getElementById('root').__reactContainer$mock = { stateNode: { current: fiberRoot } };
+</script>
+</body>
+</html>

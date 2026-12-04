@@ -1,0 +1,7 @@
+{
+  "command": "node",
+  "args": ["../../daemon/main.mjs"],
+  "restart_policy": "always",
+  "display_name": "Bright Rainbow",
+  "description": "Injects the Bright Rainbow effort slider and 5h/weekly quota chips into the Antigravity window over loopback CDP."
+}
