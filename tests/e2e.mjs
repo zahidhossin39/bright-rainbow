@@ -165,10 +165,10 @@ try {
 
   // Every tier must be reachable by hand: a full pull at 45 degrees reaches XHigh (the last tower).
   const reach = await ev(`(() => { const g = __brightRainbow.debug.game, r = g.rest, out = {};
-    for (const deg of [35, 45, 55]) { const a = deg * Math.PI / 180; g.state = 'aiming'; g.grab = { x: 0, y: 0 };
+    for (const deg of [30, 45, 60]) { const a = deg * Math.PI / 180; g.state = 'aiming'; g.grab = { x: 0, y: 0 };
       g.aimTo({ x: r.x - 62 * Math.cos(a), y: r.y + 62 * Math.sin(a) }); out[deg] = g.plan && g.plan.i; g.cancelAim(); }
     return out; })()`);
-  check('full pull reaches XHigh (35/45/55 deg)', reach[45] === 3 && reach[35] === 3 && reach[55] === 3, JSON.stringify(reach));
+  check('full pull reaches XHigh (30/45/60 deg)', reach[45] === 3 && reach[30] === 3 && reach[60] === 3, JSON.stringify(reach));
   const gaps = await ev(`(() => { const b = [...${EFFORT}.querySelectorAll('.br-labels button')].map(x => x.getBoundingClientRect()); return b.slice(1).map((r, i) => Math.round(r.left - b[i].right)); })()`);
   check('effort labels have clear space between them', gaps.every((g) => g >= 6), JSON.stringify(gaps));
   await sleep(600);
@@ -238,6 +238,11 @@ try {
   const panel = await rectOf(`document.querySelector('[data-testid="model-selector-panel"]')`);
   const card = await rectOf(`${EFFORT}.querySelector('.effort')`);
   check('effort card fits a 344px panel', card.x >= panel.x && card.x + card.w <= panel.x + panel.w + 0.5, JSON.stringify({ panel: panel.w, card: card.w }));
+  const reachN = await ev(`(() => { const g = __brightRainbow.debug.game; if (!g) return null; const r = g.rest, out = { W: g.W };
+    for (const deg of [30, 45, 60]) { const a = deg * Math.PI / 180; g.state = 'aiming'; g.grab = { x: 0, y: 0 };
+      g.aimTo({ x: r.x - 62 * Math.cos(a), y: r.y + 62 * Math.sin(a) }); out[deg] = g.plan && g.plan.i; g.cancelAim(); }
+    return out; })()`);
+  check('narrow panel: full pull still reaches XHigh', reachN && reachN[30] === 3 && reachN[45] === 3 && reachN[60] === 3, JSON.stringify(reachN));
   await shot('effort-344');
   await viewport(900, 700);
 

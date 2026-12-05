@@ -5,5 +5,5 @@ const tick = () => { BR.safe(EffortSlider.ensure); BR.safe(HudBar.ensure); };
 BR.every(tick, 1500);
 tick();
 
-BR.state = () => ({ version: BR.version, effort: EffortSlider.state(), hud: HudBar.state(), settings: BR.settings, debug: { ...BR.debug, game: undefined } });
+BR.state = () => ({ version: BR.version, effort: EffortSlider.state(), hud: HudBar.state(), settings: BR.settings, debug: { ...BR.debug, game: undefined, soot: undefined } });
 BR.refreshQuota = () => HudBar.refresh(true);

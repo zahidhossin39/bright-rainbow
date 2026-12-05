@@ -183,9 +183,10 @@ const EmberGame = (() => {
           broken: prev ? prev.broken : false, wob: 0,
         };
       });
-      // Full pull at 45° must carry past the last tower. The ember launches from the pulled-back
-      // pouch (~MAX_PULL·cos45 behind rest), so measure the range from there, plus a margin.
-      this.vmax = Math.sqrt(this.G * (x1 + 56 - (this.rest.x - MAX_PULL * 0.71)));
+      // A full pull anywhere from ~30° to ~60° must carry past the last tower (range there is
+      // sin(2θ) ≥ 0.85 of the 45° range). The ember launches from the pulled-back pouch, so measure
+      // from there. Overshooting is safe: a shot off the right edge counts as the top tier.
+      this.vmax = Math.sqrt(this.G * (x1 + 34 - (this.rest.x - MAX_PULL * 0.71)) / 0.8);
       this.K = this.vmax / MAX_PULL;
       if (!this.pouch.free) { this.pouch.x = this.rest.x; this.pouch.y = this.rest.y; }
       if (this.state === 'idle') { this.proj.x = this.pouch.x; this.proj.y = this.pouch.y; }
