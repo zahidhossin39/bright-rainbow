@@ -93,7 +93,6 @@ try {
 
   // ---- Composer HUD: limits ----
   check('HUD + agent chip mount in composer footer', await waitFor(`!!document.querySelector('.agy-composer-footer [data-bright-rainbow="hud"]') && !!document.querySelector('.agy-composer-footer [data-bright-rainbow="agent"]')`));
-  check('agent chip sits right after the model button', await ev(`document.querySelector('[data-bright-rainbow="agent"]').previousElementSibling.classList.contains('wrap')`));
   await waitFor(`[...${HUD}.querySelectorAll('.cell-pill')].every(p => /%/.test(p.title))`);
   const pills = await ev(`[...${HUD}.querySelectorAll('.cell-pill')].map(p => p.title)`);
   check('5h and weekly cells show live remaining %', /5-hour limit, 49% left/.test(pills[0]) && /Weekly limit, 53% left/.test(pills[1]), JSON.stringify(pills));
@@ -136,8 +135,22 @@ try {
   await sleep(250);
   check('picking an agent calls the app setter (agent, path)', (await ev('__mock.agentPicks.join()')) === 'planner@file:///a/planner.md' && (await ev(`${AGENT}.querySelector('.agent-chip').textContent`)).includes('planner'));
 
+  // ---- Layout: HUD lives in the model footer, never in the workspace-chip row ----
+  check('workspace chips untouched and on one line', await ev(`(() => { const t = document.querySelector('[data-testid="input-box-bottom-toolbar"]'); const tops = [...t.querySelectorAll('.chip')].map(c => Math.round(c.getBoundingClientRect().top)); return !t.querySelector('[data-bright-rainbow]') && new Set(tops).size === 1; })()`));
+  check('agent chip + HUD sit in the model footer, before Turbo', await ev(`(() => { const f = document.querySelector('.agy-composer-footer'); const k = [...f.children]; const a = k.findIndex(n => n.dataset.brightRainbow === 'agent'), h = k.findIndex(n => n.dataset.brightRainbow === 'hud'), r = k.findIndex(n => n.classList.contains('right')); return a > 0 && h === a + 1 && r === h + 1; })()`));
+  // Hovering a limit pill must not change layout (the old expand-on-hover made it flicker).
+  {
+    const pill = await rectOf(`document.querySelector('[data-bright-rainbow="hud"]').shadowRoot.querySelector('.cell-pill')`);
+    await mouse('mouseMoved', pill.x + 4, pill.cy);
+    await sleep(500);
+    const after = await rectOf(`document.querySelector('[data-bright-rainbow="hud"]').shadowRoot.querySelector('.cell-pill')`);
+    const tip = await ev(`getComputedStyle(document.querySelector('[data-bright-rainbow="hud"]').shadowRoot.querySelector('.cell-pill .more')).opacity`);
+    check('limit pill hover is stable (no resize) and shows a tooltip', after.x === pill.x && after.w === pill.w && Number(tip) > 0.9, JSON.stringify({ pill, after, tip }));
+    await mouse('mouseMoved', 5, 5);
+  }
+
   // ---- Soot ----
-  check('Soot sits on the composer edge', await ev(`(() => { const c = document.querySelector('[data-bright-rainbow="cat"]'); const f = document.querySelector('#composer').getBoundingClientRect(); const r = c.getBoundingClientRect(); return r.bottom > f.top - 6 && r.bottom < f.top + 12 && r.right <= f.right; })()`));
+  check('Soot sits on the composer edge', await ev(`(() => { const c = document.querySelector('[data-bright-rainbow="cat"]'); const f = document.querySelector('.agy-composer-footer').parentElement.getBoundingClientRect(); const r = c.getBoundingClientRect(); return r.bottom > f.top - 6 && r.bottom < f.top + 12 && r.right <= f.right; })()`));
 
   // ---- Effort game ----
   const trig = await rectOf(`document.querySelector('[data-testid="model-selector-trigger"]')`);
@@ -149,6 +162,16 @@ try {
   await sleep(1200); // towers drop in
   check('idle = no rAF loop', (await ev('__brightRainbow.debug.game.raf')) === 0);
   await shot('effort-idle');
+
+  // Every tier must be reachable by hand: a full pull at 45 degrees reaches XHigh (the last tower).
+  const reach = await ev(`(() => { const g = __brightRainbow.debug.game, r = g.rest, out = {};
+    for (const deg of [35, 45, 55]) { const a = deg * Math.PI / 180; g.state = 'aiming'; g.grab = { x: 0, y: 0 };
+      g.aimTo({ x: r.x - 62 * Math.cos(a), y: r.y + 62 * Math.sin(a) }); out[deg] = g.plan && g.plan.i; g.cancelAim(); }
+    return out; })()`);
+  check('full pull reaches XHigh (35/45/55 deg)', reach[45] === 3 && reach[35] === 3 && reach[55] === 3, JSON.stringify(reach));
+  const gaps = await ev(`(() => { const b = [...${EFFORT}.querySelectorAll('.br-labels button')].map(x => x.getBoundingClientRect()); return b.slice(1).map((r, i) => Math.round(r.left - b[i].right)); })()`);
+  check('effort labels have clear space between them', gaps.every((g) => g >= 6), JSON.stringify(gaps));
+  await sleep(600);
 
   // Drag the ember back and release: the aim prediction must be what gets committed.
   const cv = await rectOf(`${EFFORT}.querySelector('canvas')`);
@@ -184,18 +207,29 @@ try {
   const gear = await rectOf(`${EFFORT}.querySelector('.gear')`);
   await click(gear.cx, gear.cy);
   await sleep(100);
-  check('gear opens settings (Sound, Calm, Soot, Aim)', /Sound.*Calm mode.*Soot the cat.*Aim/.test(await ev(`${EFFORT}.querySelector('.gear-pop').textContent`)));
+  check('gear opens settings (Sound, Calm, Cat, Aim)', /Sound.*Calm mode.*Cat.*Off.*Black.*White.*Aim/.test(await ev(`${EFFORT}.querySelector('.gear-pop').textContent`)));
   const calmRow = await rectOf(`${EFFORT}.querySelectorAll('.gset')[1]`);
   await click(calmRow.cx, calmRow.cy);
   check('calm mode toggles and is saved', (await ev('__brightRainbow.settings.calm')) === true && (await ev(`JSON.parse(localStorage.getItem('bright-rainbow:settings')).calm`)) === true);
-  const catRow = await rectOf(`${EFFORT}.querySelectorAll('.gset')[2]`);
-  await click(catRow.cx, catRow.cy);
-  await sleep(100);
-  check('turning Soot off removes the cat', (await ev(`document.querySelectorAll('[data-bright-rainbow="cat"]').length`)) === 0);
+  const catBtn = (v) => rectOf(`${EFFORT}.querySelector('.gear-pop .seg[aria-label="Cat"] [data-v="${v}"]')`);
+  let b = await catBtn('white'); await click(b.cx, b.cy); await sleep(100);
+  check('White coat applies to the cat and is saved', (await ev(`document.querySelector('[data-bright-rainbow="cat"]').shadowRoot.querySelector('.cat').classList.contains('white')`)) && (await ev(`JSON.parse(localStorage.getItem('bright-rainbow:settings')).catColor`)) === 'white');
+  await shot('cat-white');
+  b = await catBtn('off'); await click(b.cx, b.cy); await sleep(100);
+  check('turning the cat off removes it', (await ev(`document.querySelectorAll('[data-bright-rainbow="cat"]').length`)) === 0);
   await shot('effort-gear');
-  await click(catRow.cx, catRow.cy); await click(calmRow.cx, calmRow.cy); // restore defaults
+  b = await catBtn('black'); await click(b.cx, b.cy);
+  await click(calmRow.cx, calmRow.cy); // restore defaults
   await sleep(1700);
-  check('Soot comes back when turned on', (await ev(`document.querySelectorAll('[data-bright-rainbow="cat"]').length`)) === 1);
+  check('cat comes back black when picked', (await ev(`(() => { const c = document.querySelectorAll('[data-bright-rainbow="cat"]'); return c.length === 1 && !c[0].shadowRoot.querySelector('.cat').classList.contains('white'); })()`)));
+  // Stroll: the cat walks along the composer edge and settles at its new spot.
+  const walk = await ev(`(async () => { const h = document.querySelector('[data-bright-rainbow="cat"]'), c = h.shadowRoot.querySelector('.cat');
+    const x0 = h.getBoundingClientRect().left; const soot = __brightRainbow.debug.soot; soot.stroll();
+    const walking = c.classList.contains('walk'); await new Promise(r => setTimeout(r, 4500));
+    return { walking, moved: Math.round(h.getBoundingClientRect().left - x0), done: !c.classList.contains('walk') && !h.style.transform }; })()`);
+  check('cat strolls along the composer and settles', walk.walking && Math.abs(walk.moved) >= 16 && walk.done, JSON.stringify(walk));
+  const emote = await ev(`(async () => { const soot = __brightRainbow.debug.soot; for (let i = 0; i < 3; i++) soot.pet(); await new Promise(r => setTimeout(r, 400)); return [...soot.host.querySelectorAll('.bub')].map(b => b.textContent).join(''); })()`);
+  check('petting shows emotes (heart, note)', emote.includes('♥') && emote.includes('♪'), emote);
 
   // Narrow panel: game fits.
   await viewport(360, 700);

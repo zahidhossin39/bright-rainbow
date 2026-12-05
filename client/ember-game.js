@@ -171,7 +171,7 @@ const EmberGame = (() => {
       this.crotch = { x: 75, y: gy - 36 };
       this.tipBack = { x: 86, y: gy - 66 };
       this.tipFront = { x: 65, y: gy - 63 };
-      const n = this.stops.length, x0 = 158, x1 = this.W - 28, old = this.towers;
+      const n = this.stops.length, x0 = 146, x1 = this.W - 30, old = this.towers;
       this.towers = this.fixed ? [] : this.stops.map((s, i) => {
         const frac = n > 1 ? i / (n - 1) : 1;
         const count = 1 + Math.round(frac * 3);
@@ -183,8 +183,9 @@ const EmberGame = (() => {
           broken: prev ? prev.broken : false, wob: 0,
         };
       });
-      // Full pull at 45° should carry a bit past the last tower.
-      this.vmax = Math.sqrt(this.G * (x1 + 36 - this.rest.x));
+      // Full pull at 45° must carry past the last tower. The ember launches from the pulled-back
+      // pouch (~MAX_PULL·cos45 behind rest), so measure the range from there, plus a margin.
+      this.vmax = Math.sqrt(this.G * (x1 + 56 - (this.rest.x - MAX_PULL * 0.71)));
       this.K = this.vmax / MAX_PULL;
       if (!this.pouch.free) { this.pouch.x = this.rest.x; this.pouch.y = this.rest.y; }
       if (this.state === 'idle') { this.proj.x = this.pouch.x; this.proj.y = this.pouch.y; }
@@ -209,7 +210,19 @@ const EmberGame = (() => {
       });
       this.placeLabels();
     }
-    placeLabels() { (this.labelBtns || []).forEach((b, i) => { const t = this.towers[i]; if (t) b.style.left = t.x + 'px'; }); }
+    // Center each label under its tower, then nudge neighbours apart so names never touch.
+    placeLabels() {
+      const btns = this.labelBtns || [];
+      if (!btns.length || !this.W) return;
+      const GAP = 8;
+      const w = btns.map((b) => b.offsetWidth || b.textContent.length * 8 + 12);
+      const x = btns.map((b, i) => (this.towers[i] ? this.towers[i].x : 0));
+      for (let i = 1; i < x.length; i++) x[i] = Math.max(x[i], x[i - 1] + (w[i - 1] + w[i]) / 2 + GAP);
+      const last = x.length - 1;
+      x[last] = Math.min(x[last], this.W - w[last] / 2);
+      for (let i = last - 1; i >= 0; i--) x[i] = Math.min(x[i], x[i + 1] - (w[i] + w[i + 1]) / 2 - GAP);
+      btns.forEach((b, i) => { b.style.left = Math.round(x[i]) + 'px'; });
+    }
     syncLabels() {
       const aimI = this.plan && (this.state === 'aiming' || this.state === 'auto') ? this.plan.i : -1;
       (this.labelBtns || []).forEach((b, i) => { b.classList.toggle('on', i === this.index); b.classList.toggle('aim', i === aimI && i !== this.index); });

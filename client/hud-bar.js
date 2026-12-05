@@ -268,17 +268,40 @@ const HudBar = (() => {
       const holder = BR.el('div');
       root.append(holder);
       let start = 0;
+      const box = () => composerBox(mountedFooter).getBoundingClientRect();
+      const maxOff = () => Math.max(0, box().width - 64);
+      // Strolls slide the host with a composited transform, then commit the new offset.
+      const settle = () => { host.style.transition = ''; host.style.transform = ''; placeCat(); };
       const soot = new SootKit.SootCat(holder, {
         settings: BR.settings,
         sfx: { purr: () => BR.debug.game && BR.debug.game.sfx.purr() },
-        onDragStart: () => { start = catOff; },
+        onDragStart: () => { if (host.style.transform) { const r = host.getBoundingClientRect(), b = box(); catOff = BR.clamp(b.right - 64 - r.left, 0, maxOff()); settle(); } start = catOff; },
         onDrag: (dx) => { catOff = start - dx; placeCat(); },
-        onDrop: () => { const r = composerBox(mountedFooter).getBoundingClientRect(); catOff = BR.clamp(catOff, 0, Math.max(0, r.width - 64)); localStorage.setItem(CAT_KEY, String(Math.round(catOff))); },
+        onDrop: () => { catOff = BR.clamp(catOff, 0, maxOff()); localStorage.setItem(CAT_KEY, String(Math.round(catOff))); },
+        onWalk: (dist) => {
+          if (!mountedFooter) return null;
+          const next = BR.clamp(catOff - dist, 0, maxOff());
+          const dx = catOff - next;
+          if (Math.abs(dx) < 16) return null;
+          const ms = Math.round(Math.abs(dx) / 42 * 1000);
+          host.style.transition = `transform ${ms}ms linear`;
+          host.style.transform = `translateX(${dx}px)`;
+          catOff = next;
+          return { dx, ms };
+        },
+        onWalkEnd: () => {
+          // Commit where it actually is (it may have been stopped part way).
+          const r = host.getBoundingClientRect(), b = box();
+          catOff = BR.clamp(b.right - 64 - r.left, 0, maxOff());
+          settle();
+          localStorage.setItem(CAT_KEY, String(Math.round(catOff)));
+        },
       });
       const input = composerBox(footer).querySelector('[contenteditable="true"], textarea');
       soot.inputEl = input;
-      const onKey = () => soot.react('typing');
+      const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) soot.react('send'); else soot.react('typing'); };
       if (input) input.addEventListener('keydown', onKey);
+      BR.debug.soot = soot;
       cat = { host, soot, setLow: (on) => soot.setLow(on), react: (t, d) => soot.react(t, d), destroy() { if (input) input.removeEventListener('keydown', onKey); soot.destroy(); BR.dropHost(host); } };
     }
     placeCat();
@@ -286,6 +309,16 @@ const HudBar = (() => {
 
   // ---------- Mount lifecycle ----------
   let mountedFooter = null;
+  // The footer is the toolbar that holds the model trigger. (The home screen has a second
+  // "bottom toolbar" with the workspace chips above the input; mounting there squeezed those chips.)
+  function findFooter() {
+    for (const trig of document.querySelectorAll(TRIGGER)) {
+      if (trig.offsetParent === null) continue;
+      const f = trig.closest(FOOTER);
+      if (f) return f;
+    }
+    return null;
+  }
   function anchorIn(footer) {
     const trig = footer.querySelector(TRIGGER);
     if (!trig) return null;
@@ -295,7 +328,7 @@ const HudBar = (() => {
   }
 
   function ensure() {
-    const footer = [...document.querySelectorAll(FOOTER)].find((f) => f.offsetParent !== null);
+    const footer = findFooter();
     if (!footer) { teardown(); return; }
     const trigWrap = anchorIn(footer);
     if (!view || mountedFooter !== footer || !footer.contains(view.host)) {
@@ -303,8 +336,9 @@ const HudBar = (() => {
       view = createView();
       agent = createAgentChip();
       mountedFooter = footer;
-      if (trigWrap && trigWrap.nextSibling) footer.insertBefore(agent.host, trigWrap.nextSibling); else footer.append(agent.host);
-      footer.append(view.host);
+      const after = trigWrap ? trigWrap.nextSibling : null;
+      footer.insertBefore(agent.host, after);
+      footer.insertBefore(view.host, after);
       ctx = null;
       paint();
       refresh(false);
@@ -323,7 +357,7 @@ const HudBar = (() => {
   BR.listen(window, 'focus', () => refresh(false));
   BR.listen(window, 'resize', placeCat);
   BR.on((type, d) => { if (cat) cat.react(type, d); });
-  BR.onSetting((k) => { if (k === 'cat' && mountedFooter) ensureCat(mountedFooter); });
+  BR.onSetting((k, v) => { if (k === 'cat' && mountedFooter) ensureCat(mountedFooter); if (k === 'catColor' && cat) cat.soot.setCoat(v); });
   BR.onCleanup(teardown);
 
   return {

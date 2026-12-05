@@ -7,7 +7,13 @@
   body { margin: 0; background: #0b0b0e; color: #ddd; font: 13px system-ui; height: 100vh; display: flex; flex-direction: column; justify-content: flex-end; }
   body.light { background: #fafafa; color: #222; }
   #composer { margin: 0 auto 12px; width: min(720px, calc(100vw - 16px)); border: 1px solid #333; border-radius: 14px; padding: 8px; overflow: hidden; box-sizing: border-box; }
-  .agy-composer-footer { display: flex; align-items: center; gap: 6px; }
+  .agy-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .left { display: flex; flex: 1; min-width: 0; align-items: center; gap: 4px; }
+  .right { display: flex; flex: none; align-items: center; gap: 4px; }
+  /* Home screen: a second "bottom toolbar" with workspace chips sits above the input card. */
+  [data-testid="input-box-bottom-toolbar"] { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .chips { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: center; gap: 2px; }
+  .chip { height: 26px; padding: 0 8px; border: 0; background: none; color: #bbb; white-space: nowrap; }
   .grow { flex: 1; }
   button.m { height: 28px; border-radius: 14px; border: 1px solid #444; background: #1c1c20; color: inherit; padding: 0 10px; white-space: nowrap; }
   [data-testid="model-selector-panel"] { position: fixed; bottom: 70px; left: 8px; width: min(var(--pw, 520px), calc(100vw - 16px)); background: #151518; border: 1px solid #2a2a30; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
@@ -18,12 +24,13 @@
 <body class="theme-standalone theme-dark dark dark-theme">
 <div id="root">
   <div id="composer">
-    <div contenteditable="true" id="prompt" style="min-height:40px;outline:none">Ask anything</div>
-    <div class="agy-composer-footer">
-      <button class="m">+</button>
-      <div class="grow"></div>
-      <div class="wrap"><button class="m" type="button" data-testid="model-selector-trigger" aria-haspopup="menu" aria-expanded="false" data-model-label="Gemini 4 Hydrogen Medium">Gemini 4 Hydrogen Medium</button></div>
-      <button class="m">Send</button>
+    <div data-testid="input-box-bottom-toolbar"><div class="chips"><button class="chip">This Computer</button><button class="chip">Anti-gravity plugins</button><button class="chip">Local Checkout</button></div></div>
+    <div class="card">
+      <div contenteditable="true" id="prompt" style="min-height:40px;outline:none">Ask anything</div>
+      <div class="agy-composer-footer">
+        <div class="left"><button class="m">+</button><div class="wrap"><button class="m" type="button" data-testid="model-selector-trigger" aria-haspopup="menu" aria-expanded="false" data-model-label="Gemini 4 Hydrogen Medium">Gemini 4 Hydrogen Medium</button></div></div>
+        <div class="right"><button class="m">Turbo</button><button class="m">Send</button></div>
+      </div>
     </div>
   </div>
 </div>

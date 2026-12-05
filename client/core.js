@@ -138,14 +138,14 @@ BR.findProps = (match, limit = 6000) => {
 // User-facing settings (the gear in the effort card). Saved per machine in localStorage.
 {
   const KEY = 'bright-rainbow:settings';
-  const defaults = { sound: true, calm: false, cat: true, guide: 'short', shake: true, slowmo: true, hitStop: true, gravity: 1 };
+  const defaults = { sound: true, calm: false, cat: true, catColor: 'black', guide: 'short', shake: true, slowmo: true, hitStop: true, gravity: 1 };
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
   BR.settings = Object.assign({}, defaults, saved);
   const listeners = new Set();
   BR.setSetting = (k, v) => {
     BR.settings[k] = v;
-    try { localStorage.setItem(KEY, JSON.stringify({ sound: BR.settings.sound, calm: BR.settings.calm, cat: BR.settings.cat, guide: BR.settings.guide })); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify({ sound: BR.settings.sound, calm: BR.settings.calm, cat: BR.settings.cat, catColor: BR.settings.catColor, guide: BR.settings.guide })); } catch {}
     for (const fn of listeners) BR.safe(fn, k, v);
   };
   BR.onSetting = (fn) => { listeners.add(fn); BR.onCleanup(() => listeners.delete(fn)); };

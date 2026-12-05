@@ -139,14 +139,23 @@ const EffortSlider = (() => {
       };
       toggle('sound', 'Sound', BR.settings.calm ? 'Muted by calm mode' : 'Twang, crash and purr', BR.settings.calm);
       toggle('calm', 'Calm mode', 'No shake or sound, fewer effects');
-      toggle('cat', 'Soot the cat', 'Companion on the composer');
-      const seg = BR.el('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Aim guide' });
-      for (const [v, label] of [['short', 'Short'], ['full', 'Full'], ['off', 'Off']]) {
-        const b = BR.el('button', { type: 'button', role: 'radio', 'aria-checked': String(BR.settings.guide === v), class: BR.settings.guide === v ? 'on' : '', text: label });
-        b.addEventListener('click', () => { BR.setSetting('guide', v); renderPop(); });
-        seg.append(b);
-      }
-      pop.append(BR.el('div', { class: 'aimrow', title: 'Dotted aim guide' }, BR.el('span', { text: 'Aim' }), seg));
+      const segRow = (label, tip, options, current, pick) => {
+        const seg = BR.el('div', { class: 'seg', role: 'radiogroup', 'aria-label': label });
+        for (const [v, text] of options) {
+          const on = current === v;
+          const b = BR.el('button', { type: 'button', role: 'radio', 'aria-checked': String(on), class: on ? 'on' : '', 'data-v': v, text });
+          b.addEventListener('click', () => { pick(v); renderPop(); });
+          seg.append(b);
+        }
+        pop.append(BR.el('div', { class: 'aimrow', title: tip }, BR.el('span', { text: label }), seg));
+      };
+      const catNow = BR.settings.cat ? (BR.settings.catColor === 'white' ? 'white' : 'black') : 'off';
+      segRow('Cat', 'Companion on the composer: Soot (black) or Snow (white)', [['off', 'Off'], ['black', 'Black'], ['white', 'White']], catNow, (v) => {
+        if (v === 'off') { BR.setSetting('cat', false); return; }
+        BR.setSetting('catColor', v);
+        if (!BR.settings.cat) BR.setSetting('cat', true);
+      });
+      segRow('Aim', 'Dotted aim guide', [['short', 'Short'], ['full', 'Full'], ['off', 'Off']], BR.settings.guide, (v) => BR.setSetting('guide', v));
     }
     const setPop = (open) => { pop.hidden = !open; gear.setAttribute('aria-expanded', String(open)); if (open) renderPop(); };
     gear.addEventListener('click', (e) => { e.stopPropagation(); setPop(pop.hidden); });
