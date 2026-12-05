@@ -13,6 +13,8 @@ const say = (...m) => console.log('[bright-rainbow]', ...m);
 
 function agy(...argv) {
   try {
+    // shell is needed on Windows (agy is a .cmd shim) but it doesn't quote args, so quote them here.
+    if (process.platform === 'win32') argv = argv.map((a) => (/[\s"]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a));
     return execFileSync('agy', argv, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' });
   } catch (err) {
     throw new Error(`agy ${argv.join(' ')} failed: ${(err.stderr || err.message || '').trim()}`);
