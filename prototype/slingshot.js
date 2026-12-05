@@ -32,7 +32,7 @@
   class Sfx {
     constructor(settings) { this.s = settings; this.ctx = null; this.last = {}; }
     ac() {
-      if (!this.s.sound) return null;
+      if (!this.s.sound || this.s.calm) return null;
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
@@ -91,6 +91,15 @@
     clack() { if (!this.limit('clack', 45)) return; this.noise('bandpass', 700 + Math.random() * 900, 450, 0.06, 0.05, 5); }
     thud() { if (!this.limit('thud', 60)) return; this.tone('sine', 110, 48, 0.14, 0.11); this.noise('lowpass', 700, 150, 0.1, 0.05); }
     pop() { this.tone('sine', 460, 900, 0.09, 0.045); }
+    chime() { [660, 880, 1175, 1568].forEach((f, i) => this.tone('sine', f, f * 1.01, 0.5, 0.05, i * 0.07)); }
+    purr() {
+      const c = this.ac(); if (!c) return;
+      const t0 = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), depth = c.createGain();
+      s.buffer = this.noiseBuf(); s.loop = true; f.type = 'lowpass'; f.frequency.value = 320;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.05, t0 + 0.15); g.gain.linearRampToValueAtTime(0.0001, t0 + 1.1);
+      lfo.frequency.value = 24; depth.gain.value = 0.04; lfo.connect(depth); depth.connect(g.gain);
+      s.connect(f); f.connect(g); g.connect(this.out); s.start(t0); lfo.start(t0); s.stop(t0 + 1.15); lfo.stop(t0 + 1.15);
+    }
     locked() { this.tone('square', 150, 130, 0.07, 0.035); this.tone('square', 115, 100, 0.08, 0.035, 0.09); }
   }
 
@@ -112,7 +121,7 @@
       this.pull = null; this.plan = null; this.auto = null; this.flight = null; this.flash = null;
       this.anger = 0.2; this.blink = 0; this.look = { x: 1, y: 0 }; this.hideProj = false;
       this.shakeT = 0; this.shakeDur = 1; this.shakeAmp = 0; this.hitStop = 0; this.wiggle = 0; this.acc = 0;
-      this.streak = 0; this.raf = 0; this.last = 0;
+      this.streak = 0; this.golden = false; this.raf = 0; this.last = 0;
       this.W = 0; this.H = 0; this.dpr = 1;
       this.lumps = Array.from({ length: 11 }, () => rand(-1, 1));
       this.bind();
@@ -240,6 +249,7 @@
       if (this.state !== 'idle') return;
       if (Math.hypot(p.x - this.proj.x, p.y - this.proj.y) < 36 || p.x < this.rest.x + 40) {
         this.state = 'aiming';
+        this.emit('aim');
         this.grab = Math.hypot(p.x - this.proj.x, p.y - this.proj.y) < 36 ? { x: this.proj.x - p.x, y: this.proj.y - p.y } : { x: 0, y: 0 };
         this.canvas.setPointerCapture(e.pointerId);
         this.canvas.style.cursor = 'grabbing';
@@ -295,7 +305,7 @@
       if (this.state !== 'aiming') return;
       this.canvas.style.cursor = '';
       if (!this.plan) { this.cancelAim(); return; }
-      this.fire(this.plan.v, Math.min(1, this.pull.len / MAX_PULL), this.plan);
+      this.fire(this.plan.v, Math.min(1, this.pull.len / MAX_PULL), this.plan, true);
     }
     cancelAim() {
       if (this.state !== 'aiming') return;
@@ -318,6 +328,7 @@
         len = clamp(v / this.K, 14, MAX_PULL);
       }
       this.state = 'auto';
+      this.emit('aim');
       this.auto = { t: 0, dur: 0.26, hold: 0.07, to: { x: -Math.cos(th) * len, y: Math.sin(th) * len }, v: { x: Math.cos(th) * v, y: -Math.sin(th) * v } };
       this.plan = { i, type: 'tower' };
       const d = Math.hypot(t.x - this.rest.x, t.top - this.rest.y) || 1;
@@ -325,10 +336,11 @@
       this.syncLabels(); this.emitAim(); this.kick();
     }
 
-    fire(v, power, plan) {
+    fire(v, power, plan, manual) {
       this.state = 'flying';
       Object.assign(this.proj, { vx: v.x, vy: v.y, a: 0, va: clamp(v.x * 0.03, 4, 18) });
-      this.flight = { power, target: plan.i, direct: plan.type === 'tower', anger: this.anger };
+      this.flight = { power, target: plan.i, direct: plan.type === 'tower', anger: this.anger, manual: !!manual };
+      this.emit('fire', { manual: !!manual });
       this.pouch.free = true; this.pouch.vx = 0; this.pouch.vy = 0;
       this.pull = null; this.plan = null; this.acc = 0;
       this.sfx.twang(power); this.sfx.whoosh(power);
@@ -388,7 +400,7 @@
       if (this.busy()) this.raf = requestAnimationFrame((t) => this.frame(t));
     }
     timeScale() {
-      if (RM || !this.s.slowmo || this.state !== 'flying' || !this.flight.direct) return 1;
+      if (RM || this.s.calm || !this.s.slowmo || this.state !== 'flying' || !this.flight.direct) return 1;
       if (this.flight.target !== this.towers.length - 1 || this.towers.length < 2) return 1;
       const t = this.towers[this.flight.target];
       return Math.hypot(this.proj.x - t.x, this.proj.y - t.top) < 70 ? 0.28 : 1;
@@ -426,7 +438,7 @@
         if (Math.abs(this.pull.len - (this.lastCreak || 0)) > 6) { this.sfx.creak(this.pull.len / MAX_PULL); this.lastCreak = this.pull.len; }
         if (a.t >= a.dur + a.hold) {
           const plan = this.simulate(this.proj.x, this.proj.y, a.v.x, a.v.y);
-          this.fire(a.v, Math.min(1, this.pull.len / MAX_PULL), plan);
+          this.fire(a.v, Math.min(1, this.pull.len / MAX_PULL), plan, false);
         }
       }
 
@@ -452,8 +464,8 @@
           if (ev) this.onEvent(ev);
         }
         if (this.state === 'flying') {
-          const n = Math.round(dt * 60 * (0.6 + this.anger * 1.6) + Math.random());
-          for (let k = 0; k < n; k++) this.parts.push({ kind: 'ember', x: this.proj.x + rand(-3, 3), y: this.proj.y + rand(-3, 3), vx: -this.proj.vx * 0.08 + rand(-20, 20), vy: -this.proj.vy * 0.08 + rand(-20, 10), g: 60, drag: 3, life: rand(0.25, 0.45), max: 0.45, size: rand(1.2, 2.4), f: this.anger });
+          const n = Math.round(dt * 60 * (0.6 + this.anger * 1.6) * (this.s.calm ? 0.35 : 1) + Math.random());
+          for (let k = 0; k < n; k++) this.parts.push({ kind: 'ember', x: this.proj.x + rand(-3, 3), y: this.proj.y + rand(-3, 3), vx: -this.proj.vx * 0.08 + rand(-20, 20), vy: -this.proj.vy * 0.08 + rand(-20, 10), g: 60, drag: 3, life: rand(0.25, 0.45), max: 0.45, size: rand(1.2, 2.4), f: this.anger, gold: this.golden });
         }
       }
 
@@ -519,11 +531,12 @@
       this.state = 'cooldown';
       const t = this.towers[ev.i];
       const power = clamp(Math.hypot(p.vx, p.vy) / this.vmax, 0.25, 1);
+      const manual = this.flight.manual;
       if (ev.type === 'tower') {
-        this.streak++;
+        if (manual) this.streak++;
         this.smash(t, power);
       } else {
-        this.streak = 0;
+        if (manual) { this.streak = 0; if (this.golden) this.setGolden(false); }
         this.dust(p.x, p.y + R * 0.5, 9);
         for (let k = 0; k < 8; k++) this.parts.push({ kind: 'ember', x: p.x, y: p.y, vx: rand(-60, 60), vy: rand(-90, -20), g: 300, drag: 2, life: rand(0.3, 0.5), max: 0.5, size: rand(1, 2), f: 0.2 });
         t.wob = 1;
@@ -531,14 +544,17 @@
         this.hideProj = true;
       }
       this.commit(ev.i, ev.type === 'tower');
+      this.emit(ev.type === 'tower' ? 'smash' : 'miss', { frac: t.frac, manual });
+      if (ev.type === 'tower' && manual && this.streak >= 5 && !this.golden) this.setGolden(true);
       this.after(0.6, () => this.respawn());
     }
 
     smash(t, power) {
       const p = this.proj, f = t.frac;
-      if (this.s.hitStop) this.hitStop = 0.04 + 0.05 * f;
-      if (this.s.shake && !RM) { this.shakeAmp = (1.2 + 5.5 * f) * (0.5 + power * 0.5); this.shakeT = this.shakeDur = 0.3 + 0.18 * f; }
-      this.flash = { x: p.x, y: p.y, t: 0.28, max: 0.28, r: 16 + 30 * f, f };
+      const calm = !!this.s.calm, gold = this.golden;
+      if (this.s.hitStop && !calm) this.hitStop = 0.04 + 0.05 * f;
+      if (this.s.shake && !RM && !calm) { this.shakeAmp = (1.2 + 5.5 * f) * (0.5 + power * 0.5); this.shakeT = this.shakeDur = 0.3 + 0.18 * f; }
+      this.flash = { x: p.x, y: p.y, t: 0.28, max: 0.28, r: 16 + 30 * f, f, gold };
       t.crates.forEach((c, j) => {
         this.debris.push({
           x: t.x + rand(-1, 1), y: this.gy - PED - C * j - C / 2,
@@ -547,12 +563,12 @@
         });
       });
       t.broken = true;
-      const embers = 14 + Math.round(26 * f);
+      const embers = Math.round((14 + 26 * f) * (calm ? 0.4 : 1));
       for (let k = 0; k < embers; k++) {
         const a = rand(0, TAU), sp = rand(60, 220) * (0.6 + f);
-        this.parts.push({ kind: 'ember', x: p.x, y: p.y, vx: Math.cos(a) * sp + p.vx * 0.1, vy: Math.sin(a) * sp - 80, g: 420, drag: 1.6, life: rand(0.4, 0.9), max: 0.9, size: rand(1.2, 2.8), f: 0.5 + f / 2 });
+        this.parts.push({ kind: 'ember', x: p.x, y: p.y, vx: Math.cos(a) * sp + p.vx * 0.1, vy: Math.sin(a) * sp - 80, g: 420, drag: 1.6, life: rand(0.4, 0.9), max: 0.9, size: rand(1.2, 2.8), f: 0.5 + f / 2, gold });
       }
-      const chips = 6 + Math.round(10 * f), chipColor = MATS[t.mat].base;
+      const chips = Math.round((6 + 10 * f) * (calm ? 0.4 : 1)), chipColor = MATS[t.mat].base;
       for (let k = 0; k < chips; k++) {
         this.parts.push({ kind: 'chip', x: t.x + rand(-6, 6), y: t.top + rand(0, t.count * C), vx: rand(-80, 200) * power, vy: rand(-260, -60), g: 900, drag: 0.5, life: rand(0.7, 1.2), max: 1.2, w: rand(2.5, 5), h: rand(1.2, 2), a: rand(0, TAU), va: rand(-20, 20), color: chipColor });
       }
@@ -576,13 +592,29 @@
       Object.assign(this.proj, { x: this.rest.x, y: this.rest.y - 70, vx: 0, vy: 0, a: 0, va: 0 });
       this.sfx.pop();
     }
+    emit(type, data) { if (this.opts.onEvent) this.opts.onEvent(type, data || {}); }
+    // Easter egg: 5 aimed direct hits in a row turn the ember gold until you miss.
+    setGolden(on) {
+      if (on === this.golden) return;
+      this.golden = on;
+      if (on) {
+        this.texts.push({ x: this.W / 2, y: 30, text: 'GOLDEN EMBER!', sub: '5 direct hits in a row', gold: true, big: true, life: 1.9, max: 1.9 });
+        const n = this.s.calm ? 10 : 28, cx = this.state === 'idle' ? this.rest.x : this.proj.x, cy = this.state === 'idle' ? this.rest.y : this.proj.y;
+        for (let k = 0; k < n; k++) { const a = rand(0, TAU), sp = rand(40, 160); this.parts.push({ kind: 'ember', x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, g: 120, drag: 2, life: rand(0.6, 1.1), max: 1.1, size: rand(1, 2.2), f: 0.3, gold: true }); }
+        this.sfx.chime();
+      } else {
+        this.texts.push({ x: this.W / 2, y: 30, text: 'golden lost', sub: 'miss broke the streak', gold: true, life: 1.2, max: 1.2 });
+      }
+      this.emit(on ? 'golden' : 'goldenLost');
+      this.kick();
+    }
     commit(i, direct) {
       this.index = i;
       const t = this.towers[i];
       this.texts.push({
         x: clamp(t.x, 34, this.W - 38), y: t.top - 16,
         text: this.stops[i].short.toUpperCase() + '!',
-        sub: direct ? (this.streak > 1 ? `direct hit ×${this.streak}` : 'direct hit') : 'close enough',
+        sub: direct ? (this.flight && this.flight.manual && this.streak > 1 ? `direct hit ×${this.streak}` : 'direct hit') : 'close enough',
         f: t.frac, life: 1.15, max: 1.15,
       });
       this.syncLabels(); this.emitAim();
@@ -783,7 +815,8 @@
       g.save();
       g.translate(x + jx, y + jy); g.rotate(angle);
       g.save();
-      g.shadowColor = heat(a, 0.85); g.shadowBlur = 4 + a * 14;
+      const gold = this.golden;
+      g.shadowColor = gold ? 'rgba(255,214,90,0.9)' : heat(a, 0.85); g.shadowBlur = gold ? 12 + a * 8 : 4 + a * 14;
       g.beginPath();
       for (let k = 0; k <= 11; k++) {
         const t = (k % 11) / 11 * TAU, rr = R * (1 + this.lumps[k % 11] * 0.06);
@@ -791,13 +824,14 @@
       }
       g.closePath();
       const body = g.createRadialGradient(-R * 0.35, -R * 0.4, 1, 0, 0, R * 1.1);
-      body.addColorStop(0, '#5a4c52'); body.addColorStop(0.6, '#2c2327'); body.addColorStop(1, '#151012');
+      if (gold) { body.addColorStop(0, '#fff3c2'); body.addColorStop(0.55, '#e3a93c'); body.addColorStop(1, '#7a520f'); }
+      else { body.addColorStop(0, '#5a4c52'); body.addColorStop(0.6, '#2c2327'); body.addColorStop(1, '#151012'); }
       g.fillStyle = body; g.fill();
       g.restore();
       // glowing cracks: brighter the angrier
       g.save();
       g.shadowColor = hot; g.shadowBlur = 3 + a * 6;
-      g.strokeStyle = mixRGB([140, 50, 18], [255, 236, 170], a); g.lineWidth = 0.9 + a * 0.6; g.lineCap = 'round';
+      g.strokeStyle = gold ? '#fffbe8' : mixRGB([140, 50, 18], [255, 236, 170], a); g.lineWidth = 0.9 + a * 0.6; g.lineCap = 'round';
       g.beginPath();
       g.moveTo(-R * 0.9, R * 0.15); g.lineTo(-R * 0.5, R * 0.3); g.lineTo(-R * 0.35, R * 0.65);
       g.moveTo(R * 0.85, R * 0.3); g.lineTo(R * 0.45, R * 0.42); g.lineTo(R * 0.5, R * 0.8);
@@ -867,7 +901,7 @@
         const k = clamp(p.life / p.max, 0, 1);
         if (p.kind === 'ember') {
           g.save(); g.globalCompositeOperation = 'lighter';
-          g.fillStyle = heat(p.f, 0.25 * k); g.beginPath(); g.arc(p.x, p.y, p.size * 2.4, 0, TAU); g.fill();
+          g.fillStyle = p.gold ? `rgba(255,210,90,${0.3 * k})` : heat(p.f, 0.25 * k); g.beginPath(); g.arc(p.x, p.y, p.size * 2.4, 0, TAU); g.fill();
           g.fillStyle = mixRGB([255, 244, 200], [255, 120, 60], 1 - k, k); g.beginPath(); g.arc(p.x, p.y, p.size * (0.5 + k * 0.5), 0, TAU); g.fill();
           g.restore();
         } else if (p.kind === 'dust') {
@@ -883,7 +917,7 @@
       if (!this.flash) return;
       const f = this.flash, k = 1 - f.t / f.max;
       g.save(); g.globalCompositeOperation = 'lighter';
-      g.strokeStyle = heat(f.f, 0.9 * (1 - k)); g.lineWidth = 3 * (1 - k) + 0.5;
+      g.strokeStyle = f.gold ? `rgba(255,214,90,${0.9 * (1 - k)})` : heat(f.f, 0.9 * (1 - k)); g.lineWidth = 3 * (1 - k) + 0.5;
       g.beginPath(); g.arc(f.x, f.y, f.r * easeOut(k), 0, TAU); g.stroke();
       if (k < 0.35) { g.fillStyle = `rgba(255,240,210,${0.5 * (1 - k / 0.35)})`; g.beginPath(); g.arc(f.x, f.y, f.r * 0.45, 0, TAU); g.fill(); }
       g.restore();
@@ -895,11 +929,11 @@
         const sc = k < 0.12 ? lerp(0.5, 1.15, k / 0.12) : Math.max(1, 1.15 - (k - 0.12) * 1.5);
         g.save(); g.globalAlpha = t.life < 0.35 ? t.life / 0.35 : 1;
         g.translate(t.x, y); g.scale(sc, sc);
-        g.font = '800 13px "Segoe UI", system-ui, sans-serif';
+        g.font = (t.big ? '800 16px' : '800 13px') + ' "Segoe UI", system-ui, sans-serif';
         g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.strokeText(t.text, 0, 0);
-        g.fillStyle = heat(t.f); g.fillText(t.text, 0, 0);
+        g.fillStyle = t.gold ? '#ffd76a' : heat(t.f); g.fillText(t.text, 0, 0);
         g.font = '600 9px "Segoe UI", system-ui, sans-serif';
-        g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillText(t.sub, 0, 11);
+        g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillText(t.sub, 0, t.big ? 13 : 11);
         g.restore();
       }
     }

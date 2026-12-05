@@ -99,6 +99,8 @@
     <label><input type="checkbox" data-k="shake" checked> Screen shake</label>
     <label><input type="checkbox" data-k="slowmo" checked> Slow-mo on top tier</label>
     <label><input type="checkbox" data-k="hitStop" checked> Hit-stop freeze</label>
+    <label><input type="checkbox" data-k="calm"> Calm mode (no shake, no sound)</label>
+    <label><input type="checkbox" data-k="cat" checked> Soot the cat</label>
     <label><input type="checkbox" data-k="keepOpen" checked> Keep menu open</label>
     <label>Aim guide
       <select data-k="guide"><option value="full">Full arc</option><option value="short" selected>Short</option><option value="off">Off</option></select>
@@ -109,12 +111,14 @@
     <label>5h left <input type="range" id="lab5h" min="0" max="100" step="1" value="49"></label>
     <label>Week left <input type="range" id="labWk" min="0" max="100" step="1" value="53"></label>
     <button class="lab-btn" id="labReset">Simulate 5h reset</button>
+    <button class="lab-btn" id="labGolden">Unlock golden ember (test)</button>
     <p class="lab-tip">Drag the ember back and let go. Or click a tower or label, or use the arrow keys.</p>
   </div>
 </aside>
 
 <script src="slingshot.js"></script>
 <script src="hud.js"></script>
+<script src="cat.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

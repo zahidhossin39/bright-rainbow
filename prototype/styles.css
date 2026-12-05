@@ -214,3 +214,42 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .lab-tip { color: var(--muted); margin: 4px 0 0; line-height: 1.4; }
 .lab-sep { color: #f0c674; font-weight: 600; margin-top: 6px; padding-top: 8px; border-top: 1px dashed #3d3d42; }
 .lab-btn { border: 1px solid var(--line-2); border-radius: 7px; padding: 5px; color: var(--text); background: #1b1b1e; }
+
+/* ---------- Soot the cat ---------- */
+.composer-wrap > .cat { position: absolute; top: -50px; right: 96px; width: 64px; height: 52px; z-index: 5; cursor: grab; touch-action: none; }
+.cat[hidden] { display: none; }
+.cat.held { cursor: grabbing; }
+.cat svg { width: 100%; height: 100%; overflow: visible; transform-origin: 50% 100%; }
+.cat .head, .cat .body-g, .cat .tail, .cat .ear-l, .cat .ear-r { transform-box: view-box; transition: transform .55s cubic-bezier(.3,.8,.3,1); }
+.cat .head { transform-origin: 32px 30px; }
+.cat .body-g { transform-origin: 32px 50px; }
+.cat .tail { transform-origin: 44px 49px; }
+.cat .ear-l { transform-origin: 26px 15px; }
+.cat .ear-r { transform-origin: 38px 15px; }
+.cat .eye-open { transition: opacity .12s; filter: drop-shadow(0 0 1.5px rgba(255,170,70,.9)); }
+.cat .eye-closed, .cat .eye-happy { opacity: 0; transition: opacity .12s; }
+.cat .pupils { transition: transform .12s ease-out; }
+.cat.sleep .head { transform: translate(-3px, 9px) rotate(-14deg); }
+.cat.sleep .body-g { transform: scale(1.12, .78); }
+.cat.sleep .tail { transform: rotate(22deg); }
+.cat.sleep .ear-l { transform: rotate(-12deg); }
+.cat.sleep .ear-r { transform: rotate(12deg); }
+.cat.sleep .eye-open, .cat.blink .eye-open, .cat.happy .eye-open, .cat.sad .eye-open { opacity: 0; }
+.cat.sleep .eye-closed, .cat.blink .eye-closed, .cat.sad .eye-closed { opacity: 1; }
+.cat.happy .eye-happy { opacity: 1; }
+.cat.happy .head { transform: rotate(-6deg); }
+.cat.alert .ear-l { transform: rotate(7deg) translateY(-1px); }
+.cat.alert .ear-r { transform: rotate(-7deg) translateY(-1px); }
+.cat.worried .ear-l, .cat.sad .ear-l { transform: rotate(-30deg) translate(-1px, 3px); }
+.cat.worried .ear-r, .cat.sad .ear-r { transform: rotate(30deg) translate(1px, 3px); }
+.cat.sad .head { transform: translateY(2px); }
+.cat.startle svg { animation: catHop .6s cubic-bezier(.3,.8,.3,1); }
+@keyframes catHop { 30% { transform: translateY(-13px) scale(.96, 1.06); } 62% { transform: scale(1.07, .93); } }
+.cat .tail.flick { animation: flick .8s ease; }
+@keyframes flick { 30% { transform: rotate(-24deg); } 65% { transform: rotate(10deg); } }
+.cat .bub { position: absolute; pointer-events: none; font-weight: 700; animation: bub 2.2s ease-out forwards; }
+.cat .bub.z { right: 0; top: 10px; font-size: 10px; color: #8d8d93; }
+.cat .bub.heart { left: 26px; top: 0; font-size: 12px; color: #ff6b8b; animation-duration: 1.3s; }
+.cat .bub.bang { left: 46px; top: -4px; font-size: 14px; color: #ffb347; animation-duration: .9s; }
+@keyframes bub { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 18% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -20px) scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .cat.startle svg, .cat .tail.flick, .cat .bub { animation: none; } }

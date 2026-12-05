@@ -7,7 +7,7 @@
   const svgNS = 'http://www.w3.org/2000/svg';
   const { ContextGauge, LimitMeter } = window.BrightRainbowHud;
 
-  const settings = { sound: true, shake: true, slowmo: true, hitStop: true, keepOpen: true, guide: 'short', gravity: 1 };
+  const settings = { sound: true, shake: true, slowmo: true, hitStop: true, keepOpen: true, guide: 'short', gravity: 1, calm: false, cat: true };
   const FOUR = ['Low', 'Medium', 'High', 'Extra High'];
   const THREE = ['Low', 'Medium', 'High'];
   const SHORT = { Low: 'Low', Medium: 'Med', High: 'High', 'Extra High': 'XHigh' };
@@ -158,6 +158,8 @@
   function syncHud() {
     ctx.set(ctxUsed, current.contextLimit, current.name, parts(ctxUsed));
     limits.set(QUOTA, current.group);
+    const q = QUOTA[current.group];
+    if (cat) cat.setLow(q.five.frac < 0.15 || q.week.frac < 0.15 || ctxUsed / current.contextLimit > 0.9);
   }
   // opening one card closes the other
   document.querySelector('.ctx-gauge').addEventListener('click', () => { limits.toggle(false); $('#agentPop').hidden = true; }, true);
@@ -170,6 +172,7 @@
     inp.addEventListener('input', () => {
       settings[k] = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? +inp.value : inp.value;
       if (k === 'gravity') game.refresh();
+      if (k === 'cat') cat.setEnabled(settings.cat);
     });
   });
   $('#labCtx').addEventListener('input', (e) => { ctxUsed = +e.target.value * 1000; syncHud(); });
@@ -179,8 +182,9 @@
     const b = QUOTA[current.group].five;
     b.frac = 1; b.resetAt = Date.now() + 5 * 3600e3;
     $('#lab5h').value = 100;
-    syncHud(); limits.splash(0);
+    syncHud(); limits.splash(0); cat.react('reset');
   });
+  $('#labGolden').addEventListener('click', () => game.setGolden(!game.golden));
   $('#labHead').addEventListener('click', () => $('#lab').classList.toggle('closed'));
 
   // ---------- boot
@@ -188,8 +192,12 @@
     settings,
     onCommit(i) { current.tier = i; renderTrigger(); renderModels(); setHeader(); },
     onAim(a) { aimState = a; setHeader(); },
+    onEvent(type, data) { if (cat) cat.react(type, data); },
   });
-  window.__proto = { game, settings, MODELS, QUOTA, ctx, limits, get current() { return current; } };
+  const cat = new window.BrightRainbowCat.SootCat($('.composer-wrap'), { settings, sfx: game.sfx });
+  $('.input').addEventListener('keydown', () => cat.react('typing'));
+  $('.send').addEventListener('click', () => cat.react('send'));
+  window.__proto = { game, settings, MODELS, QUOTA, ctx, limits, cat, get current() { return current; } };
   renderTrigger(); renderModels(); syncHud();
   setOpen(true);
   requestAnimationFrame(() => syncGame());
