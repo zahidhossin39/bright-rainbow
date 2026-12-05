@@ -61,6 +61,8 @@
             <div class="trigger-wrap">
               <button class="model-trigger" id="trigger" data-testid="model-selector-trigger"></button>
               <div class="panel" id="panel" data-testid="model-selector-panel" hidden>
+                <div class="panel-title">Model</div>
+                <div class="models" id="models"></div>
                 <section class="effort" id="effort">
                   <div class="effort-hdr"><span>Thinking effort</span><b class="effort-val" id="effortVal">Low</b></div>
                   <div class="br-game" id="game" tabindex="0" role="slider" aria-label="Thinking effort">
@@ -68,25 +70,24 @@
                     <div class="br-labels"></div>
                   </div>
                 </section>
-                <div class="panel-title">Model</div>
-                <div class="models" id="models"></div>
-                <div class="sep"></div>
-                <div class="row" id="viewUsage"><svg class="ic sm" viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m12 16 4-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>View Usage<span class="chev-r">&#x203A;</span></div>
-                <div class="row"><svg class="ic sm" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v4M9 13h.01M15 13h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Main Agent<span class="chev-r">&#x203A;</span></div>
-                <div class="sep"></div>
-                <div class="upsell"><div><b>AI Pro</b><small>Higher limits on Ultra</small></div><button>Upgrade</button></div>
               </div>
               <div class="flyout" id="flyout" hidden></div>
             </div>
-            <div class="quota" id="quota"></div>
+            <div class="agent-wrap">
+              <button class="agent-chip" id="agentChip"><svg class="ic sm" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v4M9 13h.01M15 13h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="agentName">Main Agent</span><span class="chev">&#x2304;</span></button>
+              <div class="pop agent-pop" id="agentPop" hidden></div>
+            </div>
             <span class="spacer"></span>
+            <div class="hud" id="hud">
+              <div class="hud-item"><div id="ctxChip"></div><div class="pop ctx-card" id="ctxCard" hidden></div></div>
+              <div class="hud-item"><div id="limitPills" class="limit-pills"></div><div class="pop limits-card" id="limitsCard" hidden></div></div>
+            </div>
             <button class="turbo"><svg class="ic sm" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6l-7-3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Turbo <span class="chev">&#x2304;</span></button>
             <button class="icon-btn" title="Voice"><svg class="ic sm" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
             <button class="send" title="Send"><svg viewBox="0 0 24 24"><path d="M6 18V9m4 9V6m4 12v-7m4 7V8" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></svg></button>
           </div>
         </div>
       </div>
-      <div class="quota-card" id="quotaCard" hidden></div>
     </main>
   </div>
 </div>
@@ -103,11 +104,17 @@
       <select data-k="guide"><option value="full">Full arc</option><option value="short" selected>Short</option><option value="off">Off</option></select>
     </label>
     <label>Gravity <input type="range" data-k="gravity" min="0.6" max="1.6" step="0.05" value="1"></label>
+    <div class="lab-sep">Context + limits (demo data)</div>
+    <label>Context used <input type="range" id="labCtx" min="0" max="1100" step="5" value="184"></label>
+    <label>5h left <input type="range" id="lab5h" min="0" max="100" step="1" value="49"></label>
+    <label>Week left <input type="range" id="labWk" min="0" max="100" step="1" value="53"></label>
+    <button class="lab-btn" id="labReset">Simulate 5h reset</button>
     <p class="lab-tip">Drag the ember back and let go. Or click a tower or label, or use the arrow keys.</p>
   </div>
 </aside>
 
 <script src="slingshot.js"></script>
+<script src="hud.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
