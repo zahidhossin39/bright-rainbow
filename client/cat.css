@@ -84,13 +84,73 @@
 .cat.purr .body-g { animation: purr .12s linear 10; }
 @keyframes purr { 50% { transform: translateY(.4px); } }
 
-/* walking: body bobs, paws step, tail up */
-.cat.walk .body-g, .cat.walk .head { animation: bob .36s ease-in-out infinite; }
-.cat.walk .paw-l { animation: step .36s ease-in-out infinite; }
-.cat.walk .paw-r { animation: step .36s ease-in-out infinite .18s; }
-.cat.walk .tail { transform: rotate(-30deg); }
-@keyframes bob { 50% { transform: translateY(-1.6px); } }
-@keyframes step { 0%, 100% { transform: translateY(0); } 50% { transform: translate(2px, -2.5px); } }
+/* ---------- walking (side-view walker) ---------- */
+.cat .sit, .cat .walker { transition: opacity .22s ease, transform .3s cubic-bezier(.3,.8,.3,1); transform-box: view-box; transform-origin: 32px 50px; }
+.cat .walker { opacity: 0; transform: translateY(4px) scaleY(.88); }
+.cat.standing .sit { opacity: 0; transform: scaleY(1.06); }
+.cat.standing .walker { opacity: 1; transform: none; }
+.cat .w-leg rect, .cat .w-leg ellipse { fill: var(--paw); }
+.cat .w-far rect, .cat .w-far ellipse { fill: var(--fur-b); filter: brightness(.82); }
+.cat .w-tail { stroke: var(--tail); transform-box: view-box; transform-origin: 17px 34px; transition: transform .4s; }
+.cat .w-leg { transform-box: view-box; transition: transform .25s ease; }
+.cat .w-torso { transform-box: view-box; transform-origin: 31px 44px; }
+.cat .w-head { transform-box: view-box; transform-origin: 45px 28px; transition: transform .4s; }
+/* Diagonal pairs move together (near-front with far-back), like a real cat's walk. */
+.cat.walk .w-leg.gait-a { animation: gait .72s linear infinite; }
+.cat.walk .w-leg.gait-b { animation: gait .72s linear infinite -.36s; }
+.cat.walk .w-torso { animation: wbob .36s ease-in-out infinite; }
+.cat.walk .w-head { animation: wnod .72s ease-in-out infinite; }
+.cat.walk .w-tail { animation: wtail 1.44s ease-in-out infinite; }
+.cat.standing.lookaround .w-head { animation: wlook 1.3s ease-in-out; }
+@keyframes gait { 0% { transform: rotate(-21deg); } 60% { transform: rotate(20deg); } 78% { transform: translateY(-2.2px) rotate(2deg); } 100% { transform: rotate(-21deg); } }
+@keyframes wbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.9px); } }
+@keyframes wnod { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2deg); } 75% { transform: rotate(1.5deg); } }
+@keyframes wtail { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(9deg); } }
+@keyframes wlook { 30% { transform: rotate(-10deg) translateY(-1px); } 70% { transform: rotate(6deg); } }
+
+/* ---------- more poses ---------- */
+.cat.twitch-l .ear-l { animation: twitchL .5s ease; }
+.cat.twitch-r .ear-r { animation: twitchR .5s ease; }
+@keyframes twitchL { 30% { transform: rotate(-16deg); } 60% { transform: rotate(4deg); } }
+@keyframes twitchR { 30% { transform: rotate(16deg); } 60% { transform: rotate(-4deg); } }
+.cat.slowblink .eye-open { animation: slowblink 1.6s ease-in-out; }
+@keyframes slowblink { 35%, 60% { opacity: .1; } }
+.cat.slowblink .eye-closed { animation: slowblinkC 1.6s ease-in-out; }
+@keyframes slowblinkC { 35%, 60% { opacity: 1; } }
+.cat.hunt-on .pupil { transform: scaleX(2.4); }
+.cat.crouch .body-g { animation: wiggle .32s ease-in-out infinite; }
+.cat.crouch .head { transform: translateY(4px); }
+.cat.crouch .tail { transform: rotate(18deg); }
+.cat.crouch .ear-l { transform: rotate(-10deg); }
+.cat.crouch .ear-r { transform: rotate(10deg); }
+@keyframes wiggle { 0%, 100% { transform: scale(1.1, .86) rotate(-2deg); } 50% { transform: scale(1.1, .86) rotate(2deg); } }
+.cat.reach .paw-l { transform: translate(-1px, -16px); }
+.cat.reach .paw-r { transform: translate(1px, -16px); }
+.cat.swipe .paw-r { animation: swipe .42s ease; }
+@keyframes swipe { 40% { transform: translate(9px, -10px) rotate(-30deg); } }
+.cat.eat .head { animation: munch .48s ease-in-out infinite; }
+@keyframes munch { 0%, 100% { transform: translate(7px, 10px) rotate(16deg); } 50% { transform: translate(7px, 11.5px) rotate(20deg); } }
+.cat .tongue { fill: #ff8fa3; opacity: 0; }
+.cat.lick .tongue { animation: lick 1s ease; }
+.cat.lick .mouth { opacity: 0; transition: opacity .1s; }
+@keyframes lick { 15%, 35%, 55% { opacity: 1; transform: translateY(.6px); } 25%, 45% { opacity: 1; transform: translateY(-.4px); } 70% { opacity: 0; } }
+.cat .tongue { transform-box: fill-box; }
+
+/* ---------- emote picker + props ---------- */
+.emote-pick { position: absolute; bottom: 60px; left: 0; display: flex; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 999px; box-shadow: 0 14px 40px rgba(0,0,0,.55); animation: pickIn .18s cubic-bezier(.2,.9,.3,1.2); z-index: 2; }
+@keyframes pickIn { from { opacity: 0; transform: translateY(6px) scale(.92); } }
+.emote-btn { width: 30px; height: 30px; display: grid; place-items: center; border: 0; padding: 0; border-radius: 50%; background: none; cursor: pointer; transition: background .15s, transform .15s; }
+.emote-btn svg { width: 18px; height: 18px; display: block; }
+.emote-btn:hover, .emote-btn:focus-visible { background: rgba(255,255,255,.08); transform: translateY(-2px); outline: none; }
+.prop { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1; }
+.prop .bob, .prop svg { display: block; width: 100%; height: 100%; }
+.prop.bfly .bob { animation: flutter .5s ease-in-out infinite alternate; }
+.prop.bfly .wing { transform-box: view-box; transform-origin: 10px 8px; animation: flap .15s ease-in-out infinite alternate; }
+.prop.bfly.slow .wing { animation-duration: .7s; }
+@keyframes flap { to { transform: scaleX(.25); } }
+@keyframes flutter { to { transform: translateY(-4px); } }
+.prop.laser svg { filter: drop-shadow(0 0 4px rgba(255,60,60,.9)); }
+.prop.fish svg { filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
 
 /* ---------- emotes ---------- */
 .cat .bub { position: absolute; pointer-events: none; font-weight: 700; font-family: system-ui, sans-serif; animation: bub 2.2s ease-out forwards; }
@@ -100,6 +160,8 @@
 .cat .bub.note { left: 40px; top: -2px; font-size: 13px; color: #9fd7ff; animation-duration: 1.4s; }
 .cat .bub.spark { left: 18px; top: -4px; font-size: 13px; color: #ffd166; animation-duration: 1.5s; }
 .cat .bub.grr { left: 42px; top: -6px; font-size: 12px; color: #ff6b5a; animation: grr 1.3s ease-out forwards; }
+.cat .bub.crumb { left: 46px; top: 36px; font-size: 14px; color: #c9b8a6; animation: bub .8s ease-out forwards; }
+.cat.face-left .bub.crumb { left: 10px; }
 .cat .bub.say { left: 40px; top: -14px; min-width: 18px; padding: 1px 6px; font-size: 11px; text-align: center; color: #1a1a1d; background: #ececee; border-radius: 9px 9px 9px 2px; animation: say 1.8s ease-out forwards; }
 @keyframes bub { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 18% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -20px) scale(1.15); } }
 @keyframes say { 0% { opacity: 0; transform: translateY(4px) scale(.7); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-4px); } }

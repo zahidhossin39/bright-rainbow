@@ -222,12 +222,40 @@ try {
   await click(calmRow.cx, calmRow.cy); // restore defaults
   await sleep(1700);
   check('cat comes back black when picked', (await ev(`(() => { const c = document.querySelectorAll('[data-bright-rainbow="cat"]'); return c.length === 1 && !c[0].shadowRoot.querySelector('.cat').classList.contains('white'); })()`)));
-  // Stroll: the cat walks along the composer edge and settles at its new spot.
+  // Stroll: stands up (side-view walker), walks with a leg gait, then sits back down somewhere new.
   const walk = await ev(`(async () => { const h = document.querySelector('[data-bright-rainbow="cat"]'), c = h.shadowRoot.querySelector('.cat');
     const x0 = h.getBoundingClientRect().left; const soot = __brightRainbow.debug.soot; soot.stroll();
-    const walking = c.classList.contains('walk'); await new Promise(r => setTimeout(r, 4500));
-    return { walking, moved: Math.round(h.getBoundingClientRect().left - x0), done: !c.classList.contains('walk') && !h.style.transform }; })()`);
-  check('cat strolls along the composer and settles', walk.walking && Math.abs(walk.moved) >= 16 && walk.done, JSON.stringify(walk));
+    await new Promise(r => setTimeout(r, 700));
+    const standing = c.classList.contains('standing'), walking = c.classList.contains('walk');
+    const legAnim = getComputedStyle(c.querySelector('.w-leg.gait-a')).animationName;
+    for (let i = 0; i < 120 && soot.walking; i++) await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r, 400));
+    return { standing, walking, legAnim, moved: Math.round(h.getBoundingClientRect().left - x0), sat: !c.classList.contains('standing') && !h.style.transform }; })()`);
+  check('cat stands, walks with a leg gait, then sits down elsewhere', walk.standing && walk.walking && walk.legAnim === 'gait' && Math.abs(walk.moved) >= 16 && walk.sat, JSON.stringify(walk));
+  const avoid = await ev(`(async () => { const soot = __brightRainbow.debug.soot, h = soot.host.getRootNode().host;
+    const chips = [...document.querySelectorAll('[data-testid="input-box-bottom-toolbar"] button')].map(b => b.getBoundingClientRect().right);
+    const edge = Math.max(...chips); let worst = Infinity;
+    for (let k = 0; k < 6; k++) { const res = soot.opts.onWalk(-400, 2000); if (res) await new Promise(r => setTimeout(r, res.ms + 50)); soot.opts.onWalkEnd(); worst = Math.min(worst, h.getBoundingClientRect().left); }
+    return { edge: Math.round(edge), catLeft: Math.round(worst) }; })()`);
+  check('strolls never wander over the workspace chips', avoid.catLeft >= avoid.edge, JSON.stringify(avoid));
+  // Click opens the emote picker; each emote plays its props and cleans up after itself.
+  const catR = await rectOf(`document.querySelector('[data-bright-rainbow="cat"]')`);
+  await click(catR.cx, catR.cy); await sleep(150);
+  const picks = await ev(`[...document.querySelector('[data-bright-rainbow="cat"]').shadowRoot.querySelectorAll('.emote-pick [data-emote]')].map(b => b.dataset.emote).join(',')`);
+  check('clicking the cat opens the emote picker', picks === 'pet,butterfly,yarn,laser,snack', picks);
+  await shot('cat-picker');
+  const bf = await rectOf(`document.querySelector('[data-bright-rainbow="cat"]').shadowRoot.querySelector('[data-emote="butterfly"]')`);
+  await click(bf.cx, bf.cy); await sleep(1500);
+  check('butterfly emote: picker closes, butterfly flies in', await ev(`(() => { const r = document.querySelector('[data-bright-rainbow="cat"]').shadowRoot; return !r.querySelector('.emote-pick') && !!r.querySelector('.prop.bfly'); })()`));
+  await shot('cat-butterfly');
+  const emoteRun = {};
+  for (const id of ['butterfly', 'yarn', 'laser', 'snack']) {
+    emoteRun[id] = await ev(`(async () => { const soot = __brightRainbow.debug.soot, r = soot.host.getRootNode();
+      if ('${id}' !== 'butterfly') { soot.emote('${id}'); await new Promise(q => setTimeout(q, 600)); if (!r.querySelector('.prop')) return 'no prop'; }
+      for (let i = 0; i < 75 && soot.emoting; i++) await new Promise(q => setTimeout(q, 100));
+      return !soot.emoting && !r.querySelector('.prop'); })()`);
+  }
+  check('every emote plays and cleans up (butterfly, yarn, laser, snack)', Object.values(emoteRun).every((v) => v === true), JSON.stringify(emoteRun));
   const emote = await ev(`(async () => { const soot = __brightRainbow.debug.soot; for (let i = 0; i < 3; i++) soot.pet(); await new Promise(r => setTimeout(r, 400)); return [...soot.host.querySelectorAll('.bub')].map(b => b.textContent).join(''); })()`);
   check('petting shows emotes (heart, note)', emote.includes('♥') && emote.includes('♪'), emote);
 

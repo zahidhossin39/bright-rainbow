@@ -270,6 +270,18 @@ const HudBar = (() => {
       let start = 0;
       const box = () => composerBox(mountedFooter).getBoundingClientRect();
       const maxOff = () => Math.max(0, box().width - 64);
+      // Strolls stay right of the workspace chips (This Computer / project / checkout) sitting on the
+      // card's top edge, so the cat never wanders over them and blocks a click. Dragging is unrestricted.
+      const chipEdge = () => {
+        const b = box(); let right = -Infinity;
+        for (const t of document.querySelectorAll('[data-testid="input-box-bottom-toolbar"]')) {
+          const tr = t.getBoundingClientRect();
+          if (!t.offsetParent || Math.abs(tr.bottom - b.top) > 14) continue;
+          for (const n of t.querySelectorAll('button, [role="button"]')) { const r = n.getBoundingClientRect(); if (r.width) right = Math.max(right, r.right); }
+        }
+        return right;
+      };
+      const walkMax = () => { const b = box(), edge = chipEdge(); return Math.max(0, Math.min(maxOff(), edge > -Infinity ? b.right - 64 - (edge + 8) : Infinity)); };
       // Strolls slide the host with a composited transform, then commit the new offset.
       const settle = () => { host.style.transition = ''; host.style.transform = ''; placeCat(); };
       const soot = new SootKit.SootCat(holder, {
@@ -278,13 +290,14 @@ const HudBar = (() => {
         onDragStart: () => { if (host.style.transform) { const r = host.getBoundingClientRect(), b = box(); catOff = BR.clamp(b.right - 64 - r.left, 0, maxOff()); settle(); } start = catOff; },
         onDrag: (dx) => { catOff = start - dx; placeCat(); },
         onDrop: () => { catOff = BR.clamp(catOff, 0, maxOff()); localStorage.setItem(CAT_KEY, String(Math.round(catOff))); },
-        onWalk: (dist) => {
+        onWalk: (dist, speed) => {
           if (!mountedFooter) return null;
-          const next = BR.clamp(catOff - dist, 0, maxOff());
+          const next = BR.clamp(catOff - dist, 0, Math.max(walkMax(), catOff));
           const dx = catOff - next;
           if (Math.abs(dx) < 16) return null;
-          const ms = Math.round(Math.abs(dx) / 42 * 1000);
-          host.style.transition = `transform ${ms}ms linear`;
+          const ms = Math.round(Math.abs(dx) / (speed || 30) * 1000);
+          // Gentle ease in/out: a cat eases into its stride and slows before stopping.
+          host.style.transition = `transform ${ms}ms cubic-bezier(.32,.06,.68,.94)`;
           host.style.transform = `translateX(${dx}px)`;
           catOff = next;
           return { dx, ms };
