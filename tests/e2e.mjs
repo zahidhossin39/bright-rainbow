@@ -41,7 +41,7 @@ const devtools = readDevToolsPort(portFile);
 if (!devtools) throw new Error('browser did not open a DevTools port');
 
 // 3. Start the real daemon pointed at that port file.
-const daemon = spawn(process.execPath, [path.join(HERE, '..', 'daemon', 'main.mjs')], { env: { ...process.env, BR_DEVTOOLS_FILE: portFile }, stdio: ['ignore', 'ignore', 'pipe'] });
+const daemon = spawn(process.execPath, [path.join(HERE, '..', 'daemon', 'main.mjs')], { env: { ...process.env, BR_DEVTOOLS_FILE: portFile, BR_NO_RELAUNCH_PROMPT: "1", BR_NO_SHORTCUT_FIX: "1" }, stdio: ['ignore', 'ignore', 'pipe'] });
 let daemonLog = '';
 daemon.stderr.on('data', (d) => { daemonLog += d; });
 

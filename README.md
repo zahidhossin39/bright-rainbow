@@ -21,7 +21,11 @@ Antigravity plugin with exactly three features:
 node daemon/main.mjs --install
 ```
 
-This validates and installs the plugin with `agy plugin install`, then adds `--remote-debugging-port=0` to your Antigravity shortcuts. **Fully quit Antigravity and relaunch it from its shortcut.**
+This validates and installs the plugin with `agy plugin install`, then adds `--remote-debugging-port=0` to your Antigravity shortcuts.
+
+After that, open Antigravity the usual way. If a launch comes up without the flag (taskbar pin, Start search, auto-update relaunch), the sidecar notices after about 8 seconds and asks once: **"Reopen Antigravity now with the plugin turned on?"** On Yes, a small helper (`daemon/relaunch-helper.ps1`, started outside Antigravity's process tree) closes the windows normally, as if you clicked X, and reopens the app with the flag. It never force-kills: if the app won't close (for example, an unsaved-changes dialog), it gives up and tells you. The sidecar also adds the flag back to shortcuts each time it starts, because app updates can rewrite them.
+
+To turn the prompt off, create `%LOCALAPPDATA%\bright-rainbow\settings.json` with `{"relaunchPrompt": false}`.
 
 > Security note: `--remote-debugging-port=0` opens a DevTools port on 127.0.0.1. Any program already running as you on this PC could use that port to control Antigravity. The uninstall below removes the flag.
 

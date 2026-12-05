@@ -145,6 +145,13 @@ async function runForever() {
     });
   }
 
+  // Antigravity updates can rewrite shortcuts and drop the flag: re-add it each time we start.
+  if (process.env.BR_NO_SHORTCUT_FIX !== '1') try {
+    const { shortcuts } = await import('./install.mjs');
+    for (const line of shortcuts('add')) if (!line.startsWith('already')) log(line);
+  } catch (err) { log('shortcut check skipped:', err.message); }
+
+  const { maybeOfferRelaunch } = await import('./relaunch.mjs');
   for (;;) {
     try {
       current = await connect(payload);
@@ -154,6 +161,10 @@ async function runForever() {
       log('Antigravity disconnected');
     } catch (err) {
       log(err.message);
+      // No debug port: if Antigravity is running without the flag, offer a one-click relaunch.
+      const r = await maybeOfferRelaunch(log);
+      if (/declined|relaunching|helper|error/.test(r)) log('bare-launch check:', r);
+      if (r === 'too-early') backoff = 2000; // re-check soon so the prompt shows ~8s after launch
     }
     current = null;
     await sleep(backoff);

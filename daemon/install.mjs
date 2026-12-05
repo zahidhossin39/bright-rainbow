@@ -85,7 +85,7 @@ function linuxShortcuts(mode) {
   return report;
 }
 
-function shortcuts(mode) {
+export function shortcuts(mode) {
   if (process.platform === 'win32') return windowsShortcuts(mode);
   if (process.platform === 'linux') return linuxShortcuts(mode);
   return [`macOS: launch with  open -a Antigravity --args ${FLAG}`];
