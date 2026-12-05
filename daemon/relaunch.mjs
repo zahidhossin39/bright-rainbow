@@ -3,8 +3,10 @@
 // On Yes, a helper started outside Antigravity's process tree closes the app politely and reopens it
 // with the flag. The sidecar itself can't do it: it dies with the app.
 //
-// Opt out: %LOCALAPPDATA%\bright-rainbow\settings.json  {"relaunchPrompt": false}
-//          or env BR_NO_RELAUNCH_PROMPT=1
+// The first Yes is remembered ({"autoRelaunch": true} in settings.json): later bare launches relaunch
+// automatically, with no box. Set "autoRelaunch": false there to be asked again.
+// Opt out entirely: %LOCALAPPDATA%\bright-rainbow\settings.json  {"relaunchPrompt": false}
+//                   or env BR_NO_RELAUNCH_PROMPT=1
 
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,10 +14,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const FLAG = '--remote-debugging-port=0';
-const MIN_UPTIME_MS = 8000; // give a flagged launch time to write its port file
+const MIN_UPTIME_MS = 1500; // the command line already proves the flag is missing; just let the window appear
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HELPER = path.join(HERE, 'relaunch-helper.ps1');
-const STATE_DIR = path.join(process.env.LOCALAPPDATA || HERE, 'bright-rainbow');
+const STATE_DIR = process.env.BR_STATE_DIR || path.join(process.env.LOCALAPPDATA || HERE, 'bright-rainbow');
 const PROMPTED = path.join(STATE_DIR, 'prompted.json');
 const SETTINGS = path.join(STATE_DIR, 'settings.json');
 
@@ -50,7 +52,7 @@ export async function findMainProcess() {
 }
 
 const PS_ASK = String.raw`
-$t = "Bright Rainbow needs Antigravity to be started with its local debugging port, but this launch didn't include it.` + '`n`n' + String.raw`Reopen Antigravity now with the plugin turned on? Your open windows close normally first, like clicking X."
+$t = "Bright Rainbow needs Antigravity to be started with its local debugging port, but this launch didn't include it.` + '`n`n' + String.raw`Reopen Antigravity now with the plugin turned on? Your open windows close normally first, like clicking X.` + '`n`n' + String.raw`If you click Yes, Bright Rainbow remembers it and does this automatically from now on."
 (New-Object -ComObject WScript.Shell).Popup($t, 0, 'Bright Rainbow', 4 + 32 + 4096)`; // Yes/No + ? + always on top
 
 async function ask() {
@@ -68,27 +70,38 @@ function spawnHelper(pid, exe) {
 let busy = false;
 
 // Called by the daemon whenever it can't reach a debug port. Returns what happened, for logs/tests.
-export async function maybeOfferRelaunch(log = () => {}) {
-  if (process.platform !== 'win32' || busy || !promptEnabled()) return 'skip';
+// deps are swappable for tests.
+export async function maybeOfferRelaunch(log = () => {}, deps = {}) {
+  const { find = findMainProcess, prompt = ask, spawn = spawnHelper, platform = process.platform } = deps;
+  if (platform !== 'win32' || busy || !promptEnabled()) return 'skip';
   busy = true;
   try {
-    const main = await findMainProcess();
+    const main = await find();
     if (!main) return 'not-running';
     if (main.cmd.includes('--remote-debugging-port')) return 'flagged';
     if (main.uptimeMs < MIN_UPTIME_MS) return 'too-early';
     const key = `${main.pid}@${main.started}`;
     const seen = readJson(PROMPTED, {});
     if (seen[key]) return 'already-asked';
+    fs.mkdirSync(STATE_DIR, { recursive: true });
+    // Said Yes once before: relaunch straight away, no box.
+    if (readJson(SETTINGS, {}).autoRelaunch === true) {
+      seen[key] = 'auto';
+      fs.writeFileSync(PROMPTED, JSON.stringify(seen));
+      const rv = await spawn(main.pid, main.exe);
+      log('auto-relaunching without the box, WMI rv', rv);
+      return rv === '0' ? 'auto-relaunching' : 'helper-failed:' + rv;
+    }
     seen[key] = 'asked';
     for (const k of Object.keys(seen).slice(0, -20)) delete seen[k]; // keep the file tiny
-    fs.mkdirSync(STATE_DIR, { recursive: true });
     fs.writeFileSync(PROMPTED, JSON.stringify(seen));
     log('Antigravity started without the debug port; asking to relaunch');
-    const yes = await ask();
+    const yes = await prompt();
     seen[key] = yes ? 'yes' : 'no';
     fs.writeFileSync(PROMPTED, JSON.stringify(seen));
     if (!yes) return 'declined';
-    const rv = await spawnHelper(main.pid, main.exe);
+    fs.writeFileSync(SETTINGS, JSON.stringify({ ...readJson(SETTINGS, {}), autoRelaunch: true }, null, 2));
+    const rv = await spawn(main.pid, main.exe);
     log('relaunch helper started, WMI rv', rv);
     return rv === '0' ? 'relaunching' : 'helper-failed:' + rv;
   } catch (err) {
