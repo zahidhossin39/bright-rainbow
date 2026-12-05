@@ -100,6 +100,64 @@ BR.fiberOf = (node) => {
   return null;
 };
 
+// Breadth-first search of the React tree from the root container for a fiber whose props match.
+BR.findProps = (match, limit = 6000) => {
+  const rootEl = document.getElementById('root') || document.body.firstElementChild;
+  let start = null;
+  for (const node of [rootEl, document.body.firstElementChild]) {
+    if (!node) continue;
+    const k = Object.keys(node).find((x) => x.startsWith('__reactContainer$') || x.startsWith('__reactFiber$'));
+    if (k) { start = node[k]; break; }
+  }
+  if (start && start.stateNode && start.stateNode.current) start = start.stateNode.current;
+  const queue = start ? [start] : [];
+  for (let seen = 0; queue.length && seen < limit; seen++) {
+    const f = queue.shift();
+    const p = f.memoizedProps;
+    if (p && typeof p === 'object' && BR.safe(match, p)) return p;
+    if (f.child) queue.push(f.child);
+    if (f.sibling) queue.push(f.sibling);
+  }
+  return null;
+};
+
+// The app's Redux store (cached weakly; re-found if the app remounts).
+{
+  let ref = null, missAt = 0;
+  BR.store = () => {
+    const s = ref && ref.deref();
+    if (s) return s;
+    if (Date.now() - missAt < 10000) return null;
+    const p = BR.findProps((x) => x.store && typeof x.store.getState === 'function');
+    if (p) { ref = new WeakRef(p.store); return p.store; }
+    missAt = Date.now();
+    return null;
+  };
+}
+
+// User-facing settings (the gear in the effort card). Saved per machine in localStorage.
+{
+  const KEY = 'bright-rainbow:settings';
+  const defaults = { sound: true, calm: false, cat: true, guide: 'short', shake: true, slowmo: true, hitStop: true, gravity: 1 };
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+  BR.settings = Object.assign({}, defaults, saved);
+  const listeners = new Set();
+  BR.setSetting = (k, v) => {
+    BR.settings[k] = v;
+    try { localStorage.setItem(KEY, JSON.stringify({ sound: BR.settings.sound, calm: BR.settings.calm, cat: BR.settings.cat, guide: BR.settings.guide })); } catch {}
+    for (const fn of listeners) BR.safe(fn, k, v);
+  };
+  BR.onSetting = (fn) => { listeners.add(fn); BR.onCleanup(() => listeners.delete(fn)); };
+}
+
+// Small cross-feature event bus (effort game -> cat, etc.).
+{
+  const subs = new Set();
+  BR.emit = (type, data) => { for (const fn of subs) BR.safe(fn, type, data || {}); };
+  BR.on = (fn) => { subs.add(fn); BR.onCleanup(() => subs.delete(fn)); };
+}
+
 BR.destroy = () => {
   if (!BR.alive) return;
   BR.alive = false;

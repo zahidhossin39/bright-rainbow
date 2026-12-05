@@ -81,115 +81,141 @@ try {
   const click = async (x, y) => { await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); };
   const rectOf = (expr) => ev(`(() => { const r = (${expr}).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 }; })()`);
   const EFFORT = `document.querySelector('[data-bright-rainbow="effort"]').shadowRoot`;
-  const QUOTA = `document.querySelector('[data-bright-rainbow="quota"]').shadowRoot`;
+  const HUD = `document.querySelector('[data-bright-rainbow="hud"]').shadowRoot`;
+  const AGENT = `document.querySelector('[data-bright-rainbow="agent"]').shadowRoot`;
   const lastCommit = () => ev('__mock.commits[__mock.commits.length - 1]');
+  const press = async (key, code, vk) => { await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk }); await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk }); };
 
   await viewport(900, 700);
 
   // ---- Injection ----
   check('daemon injects payload', await waitFor('!!window.__brightRainbow'));
 
-  // ---- Quota chips ----
-  check('quota chips mount in composer footer', await waitFor(`!!document.querySelector('.agy-composer-footer [data-bright-rainbow="quota"]')`));
-  await waitFor(`${QUOTA}.querySelector('.chip .v').textContent !== '--'`);
-  const chipText = await ev(`[...${QUOTA}.querySelectorAll('.chip')].map(c => c.textContent)`);
-  check('5h and Wk chips show live remaining %', JSON.stringify(chipText) === JSON.stringify(['5h49%', 'Wk53%']), JSON.stringify(chipText));
-  check('chips sit before the model button', await ev(`document.querySelector('[data-bright-rainbow="quota"]').nextElementSibling.classList.contains('wrap')`));
+  // ---- Composer HUD: limits ----
+  check('HUD + agent chip mount in composer footer', await waitFor(`!!document.querySelector('.agy-composer-footer [data-bright-rainbow="hud"]') && !!document.querySelector('.agy-composer-footer [data-bright-rainbow="agent"]')`));
+  check('agent chip sits right after the model button', await ev(`document.querySelector('[data-bright-rainbow="agent"]').previousElementSibling.classList.contains('wrap')`));
+  await waitFor(`[...${HUD}.querySelectorAll('.cell-pill')].every(p => /%/.test(p.title))`);
+  const pills = await ev(`[...${HUD}.querySelectorAll('.cell-pill')].map(p => p.title)`);
+  check('5h and weekly cells show live remaining %', /5-hour limit, 49% left/.test(pills[0]) && /Weekly limit, 53% left/.test(pills[1]), JSON.stringify(pills));
+  const lit = await ev(`[...${HUD}.querySelectorAll('.cell-pill')[0].querySelectorAll('i')].map(i => +i.style.getPropertyValue('--f')).join()`);
+  check('5h cells fill to 49% (2 full + partial)', lit.startsWith('1,1,0.4'), lit);
   await ev(`__mock.remaining5h = 0.12; __brightRainbow.refreshQuota()`);
+  await sleep(200);
+  check('5h pill goes low at <15% and burns cells', await ev(`${HUD}.querySelector('.cell-pill').classList.contains('low') && ${HUD}.querySelectorAll('.cells i.burn').length > 0`));
+  const pill = await rectOf(`${HUD}.querySelector('.cell-pill')`);
+  await click(pill.cx, pill.cy);
   await sleep(150);
-  check('5h chip goes critical at <=15%', (await ev(`${QUOTA}.querySelector('[data-kind="5h"]').dataset.level`)) === 'crit');
-  await ev(`__mock.remaining5h = 0.3; __brightRainbow.refreshQuota()`);
-  await sleep(150);
-  check('5h chip warns at <=35%', (await ev(`${QUOTA}.querySelector('[data-kind="5h"]').dataset.level`)) === 'warn');
-  const chip = await rectOf(`${QUOTA}.querySelector('[data-kind="5h"]')`);
-  await click(chip.cx, chip.cy);
-  await sleep(100);
-  const cardText = await ev(`${QUOTA}.querySelector('.card').textContent`);
-  check('mini-card lists both groups with pace', /Gemini Models/.test(cardText) && /Claude \/ GPT/.test(cardText) && /(On track|Burning fast|Depleting early)/.test(cardText), cardText.slice(0, 120));
-  await shot('quota-card');
+  const cardText = await ev(`${HUD}.querySelector('.limits-card').textContent`);
+  check('limits card: both groups, tanks, countdown, pace', /Gemini Models/.test(cardText) && /Claude \/ GPT/.test(cardText) && /resets in \d/.test(cardText) && /(On pace|Burning fast)/.test(cardText), cardText.slice(0, 140));
+  await shot('limits-card');
   await mouse('mousePressed', 20, 20); await mouse('mouseReleased', 20, 20);
-  check('mini-card closes on outside click', await ev(`${QUOTA}.querySelector('.card').style.display === 'none'`));
+  check('limits card closes on outside click', await ev(`${HUD}.querySelector('.limits-card').hidden`));
   const calls = await ev('__mock.quotaCalls');
   check('quota polling is calm (no fetch storm)', calls <= 6, `${calls} calls`);
 
-  // ---- Effort slider ----
+  // ---- Composer HUD: context window ----
+  check('context gauge reads the real window (184K / 1M)', await waitFor(`/184K.*\\/ 1M/.test(${HUD}.querySelector('.ctx-gauge').textContent)`, 6000), await ev(`${HUD}.querySelector('.ctx-gauge')?.textContent`));
+  const g = await rectOf(`${HUD}.querySelector('.ctx-gauge')`);
+  await click(g.cx, g.cy);
+  await sleep(200);
+  const ctxText = await ev(`${HUD}.querySelector('.ctx-card').textContent`);
+  check('context card shows real breakdown', /System/.test(ctxText) && /Tools/.test(ctxText) && /Conversation/.test(ctxText) && /1,000,000 tokens/.test(ctxText), ctxText.slice(0, 160));
+  await shot('context-card');
+  await ev(`__mock.usage.maxContextTokens = 512000`);
+  check('gauge follows a different model window (512K)', await waitFor(`/\\/ 512K/.test(${HUD}.querySelector('.ctx-gauge').textContent)`, 6000));
+  await mouse('mousePressed', 20, 20); await mouse('mouseReleased', 20, 20);
+
+  // ---- Main Agent chip ----
+  const ac = await rectOf(`${AGENT}.querySelector('.agent-chip')`);
+  await click(ac.cx, ac.cy);
+  await sleep(100);
+  const agentOpts = await ev(`[...${AGENT}.querySelectorAll('.opt b')].map(b => b.textContent)`);
+  check('agent menu lists Main Agent + enabled agents only', JSON.stringify(agentOpts) === '["Main Agent","reviewer","planner"]', JSON.stringify(agentOpts));
+  const plan = await rectOf(`${AGENT}.querySelectorAll('.opt')[2]`);
+  await click(plan.cx, plan.cy);
+  await sleep(250);
+  check('picking an agent calls the app setter (agent, path)', (await ev('__mock.agentPicks.join()')) === 'planner@file:///a/planner.md' && (await ev(`${AGENT}.querySelector('.agent-chip').textContent`)).includes('planner'));
+
+  // ---- Soot ----
+  check('Soot sits on the composer edge', await ev(`(() => { const c = document.querySelector('[data-bright-rainbow="cat"]'); const f = document.querySelector('#composer').getBoundingClientRect(); const r = c.getBoundingClientRect(); return r.bottom > f.top - 6 && r.bottom < f.top + 12 && r.right <= f.right; })()`));
+
+  // ---- Effort game ----
   const trig = await rectOf(`document.querySelector('[data-testid="model-selector-trigger"]')`);
   await click(trig.cx, trig.cy);
-  check('slider mounts inside model selector panel', await waitFor(`!!document.querySelector('[data-testid="model-selector-panel"] [data-bright-rainbow="effort"]')`, 2000));
+  check('game mounts at the bottom of the model menu', await waitFor(`(() => { const p = document.querySelector('[data-testid="model-selector-panel"]'); return !!p && p.lastElementChild?.dataset.brightRainbow === 'effort'; })()`, 2000));
+  check('View Usage, Main Agent and upsell rows are hidden', await ev(`['model-selector-view-usage','agent-selector-submenu','model-selector-plan-footer'].every(t => document.querySelector('[data-testid="' + t + '"]').style.display === 'none') && [...document.querySelectorAll('[data-testid="model-selector-panel"] [role="separator"]')].every(s => s.style.display === 'none')`));
   let st = (await ev('__brightRainbow.state()')).effort;
   check('discovers 4 effort tiers, Medium selected', JSON.stringify(st.stops) === '["Low","Med","High","XHigh"]' && st.index === 1, JSON.stringify(st));
-  check('idle = no rAF loop', (await ev('__brightRainbow.debug.rafActive')) === false);
-  await shot('slider-idle-900');
+  await sleep(1200); // towers drop in
+  check('idle = no rAF loop', (await ev('__brightRainbow.debug.game.raf')) === 0);
+  await shot('effort-idle');
 
-  // Slingshot: pull the knob LEFT, launches RIGHT to XHigh.
-  const thumb = await rectOf(`${EFFORT}.querySelector('.thumb')`);
-  await mouse('mouseMoved', thumb.cx, thumb.cy);
-  await mouse('mousePressed', thumb.cx, thumb.cy);
-  for (let i = 1; i <= 8; i++) { await mouse('mouseMoved', thumb.cx - i * 9, thumb.cy + i * 2); await sleep(16); }
-  st = (await ev('__brightRainbow.state()')).effort;
-  const dotsShown = await ev(`[...${EFFORT}.querySelectorAll('.arc')].filter(c => c.style.display !== 'none').length`);
-  check('aiming phase draws tether + dotted arc', st.phase === 'aiming' && dotsShown >= 8, `phase=${st.phase} dots=${dotsShown}`);
-  check('aiming is event-driven (no rAF)', (await ev('__brightRainbow.debug.rafActive')) === false);
-  const orb = await rectOf(`${EFFORT}.querySelector('.orb')`);
-  const card = await rectOf(`${EFFORT}.querySelector('.card')`);
-  const hdr = await rectOf(`${EFFORT}.querySelector('.hdr')`);
-  check('pulled orb stays inside card, below header', orb.x >= card.x - 1 && orb.x + orb.w <= card.x + card.w + 1 && orb.y >= hdr.y + hdr.h - 1, JSON.stringify({ orb, card: [card.x, card.y, card.w, card.h] }));
-  check('header readout switches to target', (await ev(`${EFFORT}.querySelector('.val').textContent`)) === 'Extra High');
-  await shot('slider-aiming');
-  await mouse('mouseReleased', thumb.cx - 72, thumb.cy + 16);
-  await sleep(120);
-  check('flying phase runs rAF', (await ev('__brightRainbow.debug.rafActive')) === true && (await ev('__brightRainbow.state().effort.phase')) === 'flying');
-  await sleep(1000);
-  check('commits XHigh on touchdown', (await lastCommit()) === 'Gemini 4 Hydrogen (XHigh)');
+  // Drag the ember back and release: the aim prediction must be what gets committed.
+  const cv = await rectOf(`${EFFORT}.querySelector('canvas')`);
+  const ex = cv.x + 76, ey = cv.y + (cv.h - 16 - 60);
+  await mouse('mouseMoved', ex, ey); await mouse('mousePressed', ex, ey);
+  for (let i = 1; i <= 8; i++) { await mouse('mouseMoved', ex - i * 5.5, ey + i * 4.5); await sleep(16); }
+  const aim = await ev(`(() => { const g = __brightRainbow.debug.game; return { state: g.state, pred: g.plan && g.plan.i, hdr: ${EFFORT}.querySelector('.effort-val').textContent }; })()`);
+  check('aiming predicts a tier and the header shows it', aim.state === 'aiming' && aim.pred >= 0 && aim.hdr.startsWith('\u2192'), JSON.stringify(aim));
+  await shot('effort-aiming');
+  await mouse('mouseReleased', ex - 44, ey + 36);
+  await sleep(2500);
+  const want = ['Low', 'Medium', 'High', 'XHigh'][aim.pred];
+  check('release commits exactly the predicted tier', (await lastCommit()) === `Gemini 4 Hydrogen (${want})`, `${await lastCommit()} vs ${want}`);
   check('uses raw setter: panel stays open', (await ev('__mock.closes')) === 0 && (await ev(`!!document.querySelector('[data-testid="model-selector-panel"]')`)));
-  check('rAF stops after impact (0 fps idle)', (await ev('__brightRainbow.debug.rafActive')) === false && (await ev('__brightRainbow.state().effort.phase')) === 'idle');
+  await sleep(1500);
+  check('rAF stops after the shot (0 fps idle)', (await ev('__brightRainbow.debug.game.raf')) === 0 && (await ev('__brightRainbow.debug.game.state')) === 'idle');
 
-  // Keyboard hop.
-  await ev(`${EFFORT}.querySelector('.stage').focus()`);
-  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
-  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
-  await sleep(900);
-  check('ArrowLeft hops to High and commits', (await lastCommit()) === 'Gemini 4 Hydrogen (High)');
+  // Keyboard: arrow fires an auto-shot one tier down.
+  const before = (await ev('__brightRainbow.state()')).effort.index;
+  await ev(`${EFFORT}.querySelector('.br-game').focus()`);
+  await press('ArrowLeft', 'ArrowLeft', 37);
+  await sleep(2600);
+  const tiersAll = ['Low', 'Medium', 'High', 'XHigh'];
+  check('ArrowLeft auto-shoots one tier down and commits', (await lastCommit()) === `Gemini 4 Hydrogen (${tiersAll[Math.max(0, before - 1)]})`, await lastCommit());
 
-  // Stop label click.
-  const low = await rectOf(`${EFFORT}.querySelectorAll('.stop')[0]`);
+  // Label click.
+  const low = await rectOf(`${EFFORT}.querySelectorAll('.br-labels button')[0]`);
   await click(low.cx, low.cy);
-  await sleep(900);
-  check('clicking "Low" label hops and commits', (await lastCommit()) === 'Gemini 4 Hydrogen (Low)');
-  check('quota chip follows active model group', (await ev(`[...${QUOTA}.querySelectorAll('.chip')].map(c => c.textContent).join()`)) === '5h30%,Wk53%');
+  await sleep(2600);
+  check('clicking the "Low" label shoots and commits', (await lastCommit()) === 'Gemini 4 Hydrogen (Low)', await lastCommit());
 
-  // Narrow (360) and wide (520+) panels.
-  for (const [w, pw] of [[360, 360], [900, 560]]) {
-    await viewport(w, 700);
-    await ev(`document.documentElement.style.setProperty('--pw', '${pw}px')`);
-    await sleep(200);
-    const panel = await rectOf(`document.querySelector('[data-testid="model-selector-panel"]')`);
-    const c = await rectOf(`${EFFORT}.querySelector('.card')`);
-    const labels = await ev(`[...${EFFORT}.querySelectorAll('.stop')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.right]; })`);
-    const inside = c.x >= panel.x && c.x + c.w <= panel.x + panel.w + 0.5 && labels.every(([l, r]) => l >= c.x && r <= c.x + c.w);
-    check(`slider fits ${pw}px panel (card + labels inside)`, inside, JSON.stringify({ panel: panel.w, card: c.w }));
-    await shot(`slider-${pw}`);
-  }
-  const size = await ev(`document.querySelector('[data-bright-rainbow="quota"]').dataset.size`);
-  check('quota chips switch size with footer width', size === 'full', size);
-  await viewport(360, 700); await sleep(150);
-  check('quota chips go compact on narrow footer', (await ev(`document.querySelector('[data-bright-rainbow="quota"]').dataset.size`)) === 'compact');
+  // Gear settings.
+  const gear = await rectOf(`${EFFORT}.querySelector('.gear')`);
+  await click(gear.cx, gear.cy);
+  await sleep(100);
+  check('gear opens settings (Sound, Calm, Soot, Aim)', /Sound.*Calm mode.*Soot the cat.*Aim/.test(await ev(`${EFFORT}.querySelector('.gear-pop').textContent`)));
+  const calmRow = await rectOf(`${EFFORT}.querySelectorAll('.gset')[1]`);
+  await click(calmRow.cx, calmRow.cy);
+  check('calm mode toggles and is saved', (await ev('__brightRainbow.settings.calm')) === true && (await ev(`JSON.parse(localStorage.getItem('bright-rainbow:settings')).calm`)) === true);
+  const catRow = await rectOf(`${EFFORT}.querySelectorAll('.gset')[2]`);
+  await click(catRow.cx, catRow.cy);
+  await sleep(100);
+  check('turning Soot off removes the cat', (await ev(`document.querySelectorAll('[data-bright-rainbow="cat"]').length`)) === 0);
+  await shot('effort-gear');
+  await click(catRow.cx, catRow.cy); await click(calmRow.cx, calmRow.cy); // restore defaults
+  await sleep(1700);
+  check('Soot comes back when turned on', (await ev(`document.querySelectorAll('[data-bright-rainbow="cat"]').length`)) === 1);
+
+  // Narrow panel: game fits.
+  await viewport(360, 700);
+  await ev(`document.documentElement.style.setProperty('--pw', '344px')`);
+  await sleep(300);
+  const panel = await rectOf(`document.querySelector('[data-testid="model-selector-panel"]')`);
+  const card = await rectOf(`${EFFORT}.querySelector('.effort')`);
+  check('effort card fits a 344px panel', card.x >= panel.x && card.x + card.w <= panel.x + panel.w + 0.5, JSON.stringify({ panel: panel.w, card: card.w }));
+  await shot('effort-344');
   await viewport(900, 700);
 
-  // Light theme.
-  await ev(`document.body.className = 'theme-standalone theme-light light light-theme'`);
-  await sleep(100);
-  check('hosts follow light theme', (await ev(`[...document.querySelectorAll('[data-bright-rainbow]')].every(h => h.dataset.theme === 'light')`)));
-  await shot('slider-light');
-  await ev(`document.body.className = 'theme-standalone theme-dark dark dark-theme'`);
-
-  // Close + reopen remounts cleanly.
+  // Close: game unmounts and the hidden rows come back.
+  await press('Escape', 'Escape', 27);
   await click(trig.cx, trig.cy);
-  await sleep(100);
-  check('slider unmounts when panel closes', (await ev(`document.querySelectorAll('[data-bright-rainbow="effort"]').length`)) === 0);
+  await sleep(150);
+  check('game unmounts when panel closes', (await ev(`document.querySelectorAll('[data-bright-rainbow="effort"]').length`)) === 0 && (await ev(`document.querySelectorAll('[data-br-hidden]').length`)) === 0);
 
   // Security: zero innerHTML/eval/new Function in the injected client.
-  const client = ['core.js', 'slingshot-effort.js', 'quota-limits.js', 'boot.js'].map((f) => fs.readFileSync(path.join(HERE, '..', 'client', f), 'utf8')).join('\n');
+  const clientDir = path.join(HERE, '..', 'client');
+  const client = fs.readdirSync(clientDir).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(clientDir, f), 'utf8')).join('\n');
   check('client has no innerHTML/eval/new Function', !/\.(innerHTML|outerHTML)\s*=|\beval\(|new Function\(|insertAdjacentHTML\(/.test(client));
 
   // Reload: daemon re-injects on the new execution context.
@@ -197,7 +223,7 @@ try {
   await page.send('Page.reload');
   await sleep(300);
   check('daemon re-injects after reload', await waitFor('!!window.__brightRainbow && !window.__brightRainbowBeforeReload'));
-  check('no duplicate hosts after reload', await waitFor(`document.querySelectorAll('[data-bright-rainbow="quota"]').length === 1`, 4000));
+  check('no duplicate hosts after reload', await waitFor(`document.querySelectorAll('[data-bright-rainbow="hud"]').length === 1 && document.querySelectorAll('[data-bright-rainbow="cat"]').length === 1`, 4000));
 
   check('zero page errors', errors.length === 0 && (await ev('__brightRainbow.debug.errors.length')) === 0, errors.concat(await ev('__brightRainbow.debug.errors')).join(' | '));
 

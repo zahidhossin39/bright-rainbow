@@ -1,0 +1,334 @@
+// Bright Rainbow: composer HUD. Context-window gauge (real per-model window from the conversation's
+// contextWindowUsage), 5h/weekly limit cells + tanks (retrieveUserQuotaSummary), the Main Agent chip
+// (moved out of the model menu) and Soot the cat. Polls pause while hidden or blurred.
+
+const HudBar = (() => {
+  const FOOTER = '.agy-composer-footer, [data-testid="input-box-bottom-toolbar"]';
+  const TRIGGER = '[data-testid="model-selector-trigger"]';
+  const POLL_MS = 30000;
+  const CTX_MS = 4000;
+  const STALE_MS = 15000;
+  const WIN = { '5h': 5 * 3600e3, weekly: 7 * 86400e3 };
+
+  // ---------- Language Server client (BFS once, cached) ----------
+  let lsRef = null;
+  let lsMissAt = 0;
+
+  function findClient() {
+    const cached = lsRef && lsRef.deref();
+    if (cached) return cached;
+    if (Date.now() - lsMissAt < STALE_MS) return null;
+    const rootEl = document.getElementById('root') || document.body.firstElementChild;
+    let start = null;
+    for (const node of [rootEl, document.body.firstElementChild]) {
+      if (!node) continue;
+      const k = Object.keys(node).find((x) => x.startsWith('__reactContainer$') || x.startsWith('__reactFiber$'));
+      if (k) { start = node[k]; break; }
+    }
+    if (start && start.stateNode && start.stateNode.current) start = start.stateNode.current;
+    const queue = start ? [start] : [];
+    for (let seen = 0; queue.length && seen < 4000; seen++) {
+      const f = queue.shift();
+      const v = f.memoizedProps && f.memoizedProps.value;
+      if (v && typeof v === 'object' && typeof v.retrieveUserQuotaSummary === 'function' && typeof v.getUserStatus === 'function') {
+        lsRef = new WeakRef(v);
+        return v;
+      }
+      if (f.child) queue.push(f.child);
+      if (f.sibling) queue.push(f.sibling);
+    }
+    lsMissAt = Date.now();
+    return null;
+  }
+
+  // ---------- Parsing ----------
+  function windowKind(b) {
+    const s = [b.window, b.bucketId, b.id, b.displayName].filter(Boolean).join(' ').toLowerCase();
+    if (/(^|[^0-9])5h|five.?hour|fivehour/.test(s)) return '5h';
+    if (/weekly|\b7d\b|\b1w\b|week/.test(s)) return 'weekly';
+    return null;
+  }
+
+  function fraction(b) {
+    if (b.expired === true) return 1;
+    if (b.disabled === true || b.available === false) return null;
+    const r = b.remaining;
+    let v = null;
+    if (r && typeof r === 'object' && 'value' in r) v = Number(r.value);
+    else if (typeof r === 'number') v = r > 1 ? r / 100 : r;
+    else if (typeof b.remainingFraction === 'number') v = b.remainingFraction;
+    return v == null || Number.isNaN(v) ? null : BR.clamp(v, 0, 1);
+  }
+
+  function resetMs(t) {
+    if (t == null) return null;
+    if (typeof t === 'string') { const d = Date.parse(t); if (!Number.isNaN(d)) return d; t = Number(t); }
+    if (typeof t === 'bigint') t = Number(t);
+    if (typeof t === 'number') return t < 1e12 ? t * 1000 : t;
+    if (typeof t === 'object' && t.seconds != null) return Number(t.seconds) * 1000 + Math.floor(Number(t.nanos || 0) / 1e6);
+    return null;
+  }
+
+  function normalize(resp) {
+    const body = resp && (resp.response || resp);
+    const groups = (body && body.groups) || [];
+    return groups.map((g) => {
+      const out = { name: g.displayName || g.id || 'Models', description: g.description || '', id: g.id || '' };
+      for (const b of g.buckets || []) {
+        const kind = windowKind(b);
+        if (kind && !out[kind]) out[kind] = { frac: fraction(b), reset: resetMs(b.resetTime), label: b.displayName || '' };
+      }
+      return out;
+    }).filter((g) => g['5h'] || g.weekly);
+  }
+
+  // Pick the group that lists the active composer model.
+  function activeGroup(groups) {
+    if (!groups.length) return null;
+    const trig = document.querySelector(TRIGGER);
+    const label = ((trig && (trig.getAttribute('data-model-label') || trig.textContent)) || '').trim();
+    const base = label.replace(/\(.*?\)/g, '').replace(/\b(minimal|low|medium|high|xhigh|extra high|max)\s*$/i, '').trim().toLowerCase();
+    if (base) {
+      const hit = groups.find((g) => (g.description + ' ' + g.name).toLowerCase().includes(base));
+      if (hit) return hit;
+      const family = base.split(/\s+/)[0];
+      const fam = groups.find((g) => (g.description + ' ' + g.name).toLowerCase().includes(family));
+      if (fam) return fam;
+    }
+    return groups[0];
+  }
+
+  // ---------- Context window (Antigravity's own numbers, never guessed) ----------
+  // Conversation objects carry contextWindowUsage = { estimatedTokensUsed, maxContextTokens, tokenGroups[] }.
+  // TokenType: 1 system prompt, 2 tools, 3 rules, 4 MCP tools, 5 skills, 6 subagents, 7 chat, 8 workflows, 9 plugins, 10 flows.
+  const GROUPS = [
+    { label: 'System', types: [1, 3] },
+    { label: 'Tools', types: [2, 4, 9] },
+    { label: 'Skills & agents', types: [5, 6, 8, 10] },
+    { label: 'Conversation', types: [7] },
+  ];
+  function findUsage() {
+    const seen = new WeakSet();
+    const probe = (o, depth) => {
+      if (!o || typeof o !== 'object' || seen.has(o) || depth > 2 || o.$$typeof) return null;
+      seen.add(o);
+      const u = o.contextWindowUsage;
+      if (u && Number(u.maxContextTokens) > 0) return u;
+      for (const k in o) { if (k === 'children' || k.startsWith('_')) continue; const v = o[k]; if (v && typeof v === 'object') { const hit = probe(v, depth + 1); if (hit) return hit; } }
+      return null;
+    };
+    let found = null;
+    BR.findProps((p) => { const u = probe(p, 0); if (u) { found = u; return true; } return false; }, 9000);
+    return found;
+  }
+  function readContext() {
+    const u = findUsage();
+    if (!u) return null;
+    const used = Number(u.estimatedTokensUsed) || 0, max = Number(u.maxContextTokens) || 0;
+    if (used <= 0 || max <= 0) return null;
+    const parts = GROUPS.map((g) => ({ label: g.label, tokens: (u.tokenGroups || []).filter((t) => g.types.includes(Number(t.type))).reduce((s, t) => s + (Number(t.numTokens) || 0), 0) })).filter((p) => p.tokens > 0);
+    return { used, max, parts };
+  }
+  const modelName = () => {
+    const t = document.querySelector(TRIGGER);
+    return t ? (t.textContent || '').replace(/\s+/g, ' ').replace(/\u2304|\u25BE/g, '').trim() : '';
+  };
+
+  // ---------- Main Agent chip (uses the app's own agent selector state) ----------
+  const agentProps = () => BR.findProps((p) => typeof p.setSelectedAgentScriptItem === 'function' && Array.isArray(p.agentCustomizations), 9000);
+  function robot() {
+    const s = BR.svg('svg', { viewBox: '0 0 24 24', class: 'ic' });
+    s.append(BR.svg('rect', { x: 5, y: 8, width: 14, height: 11, rx: 2, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }));
+    s.append(BR.svg('path', { d: 'M12 4v4M9 13h.01M15 13h.01', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' }));
+    return s;
+  }
+  function createAgentChip() {
+    const { host, root } = BR.shadowHost('agent', CSS.hud);
+    const name = BR.el('span', { text: 'Main Agent' });
+    const chip = BR.el('button', { class: 'agent-chip', type: 'button', title: 'Agent' }, robot(), name, BR.el('span', { class: 'chev', text: '\u2304' }));
+    const pop = BR.el('div', { class: 'pop agent-pop', hidden: true });
+    const wrap = BR.el('div', { class: 'agent-wrap' }, chip, pop);
+    root.append(wrap);
+    const sync = () => { const p = agentProps(); name.textContent = (p && p.selectedAgentScriptItem && p.selectedAgentScriptItem.name) || 'Main Agent'; return p; };
+    const close = () => { pop.hidden = true; chip.classList.remove('open'); };
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!pop.hidden) return close();
+      const p = sync();
+      pop.replaceChildren();
+      const sel = p && p.selectedAgentScriptItem ? p.selectedAgentScriptItem.name : null;
+      const opt = (title, sub, on, pick) => {
+        const o = BR.el('div', { class: 'opt', role: 'menuitemradio', 'aria-checked': String(on), tabindex: '0' });
+        o.append(BR.el('div', null, BR.el('b', { text: title }), sub ? BR.el('small', { text: sub }) : null), BR.el('span', { class: 'ck', text: on ? '\u2713' : '' }));
+        o.addEventListener('click', () => { BR.safe(pick); close(); setTimeout(sync, 150); });
+        pop.append(o);
+      };
+      opt('Main Agent', 'The default agent', !sel, () => p.setSelectedAgentScriptItem(undefined));
+      for (const c of (p ? p.agentCustomizations : []).filter((c) => c.agent && !c.agent.disabled)) {
+        opt(c.agent.name, c.isGlobal ? 'Global agent' : 'Workspace agent', sel === c.agent.name, () => p.setSelectedAgentScriptItem(c.agent, c.path));
+      }
+      if (!p) pop.append(BR.el('div', { class: 'link', text: 'Agents are not available here' }));
+      pop.hidden = false; chip.classList.add('open');
+    });
+    BR.listen(document, 'pointerdown', (e) => { if (!e.composedPath().includes(host)) close(); });
+    sync();
+    return { host, sync, destroy() { BR.dropHost(host); } };
+  }
+
+  // ---------- HUD view ----------
+  let view = null, agent = null, cat = null;
+  let data = { groups: [], at: 0 };
+  let ctx = null;
+  let inflight = false;
+
+  function createView() {
+    const { host, root } = BR.shadowHost('hud', CSS.hud);
+    const ctxSlot = BR.el('div'), ctxCard = BR.el('div', { class: 'pop ctx-card', hidden: true });
+    const pills = BR.el('div', { class: 'limit-pills' }), limCard = BR.el('div', { class: 'pop limits-card', hidden: true });
+    const ctxItem = BR.el('div', { class: 'hud-item' }, ctxSlot, ctxCard);
+    const limItem = BR.el('div', { class: 'hud-item' }, pills, limCard);
+    root.append(BR.el('div', { class: 'hud' }, ctxItem, limItem));
+    const gauge = new HudKit.ContextGauge(ctxSlot, ctxCard);
+    const meter = new HudKit.LimitMeter(pills, limCard);
+    BR.show(ctxItem, false); BR.show(limItem, false);
+    const closeAll = () => { gauge.toggle(false); meter.toggle(false); };
+    root.addEventListener('click', (e) => {
+      const path = e.composedPath();
+      if (path.includes(ctxItem)) meter.toggle(false);
+      if (path.includes(limItem)) gauge.toggle(false);
+    }, true);
+    BR.listen(document, 'pointerdown', (e) => { if (!e.composedPath().includes(host)) closeAll(); });
+    BR.listen(document, 'keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+    return { host, gauge, meter, ctxItem, limItem, destroy() { meter.destroy(); BR.dropHost(host); } };
+  }
+
+  function quotaGroups() {
+    const now = Date.now();
+    const conv = (q, kind) => (q ? { frac: q.frac, resetAt: q.reset != null ? q.reset : now + WIN[kind] } : null);
+    return data.groups.map((g) => ({ label: g.name, five: conv(g['5h'], '5h'), week: conv(g.weekly, 'weekly') }));
+  }
+
+  function paint() {
+    if (!view) return;
+    if (data.groups.length) {
+      const act = activeGroup(data.groups);
+      BR.show(view.limItem, true);
+      view.meter.set(quotaGroups(), Math.max(0, data.groups.indexOf(act)));
+      if (cat) { const g = act; cat.setLow(!!((g['5h'] && g['5h'].frac != null && g['5h'].frac < 0.15) || (g.weekly && g.weekly.frac != null && g.weekly.frac < 0.15) || (ctx && ctx.used / ctx.max > 0.9))); }
+    }
+    BR.show(view.ctxItem, !!ctx);
+    if (ctx) view.gauge.set(ctx.used, ctx.max, modelName(), ctx.parts);
+  }
+
+  async function refresh(force) {
+    if (inflight || document.hidden) return;
+    if (!force && Date.now() - data.at < STALE_MS) return;
+    const ls = findClient();
+    if (!ls) return;
+    inflight = true;
+    try {
+      BR.debug.quotaFetches++;
+      const resp = await ls.retrieveUserQuotaSummary({});
+      if (!BR.alive) return;
+      data = { groups: normalize(resp), at: Date.now() };
+      paint();
+    } catch (err) {
+      lsRef = null;
+      BR.debug.errors.push('quota: ' + String(err).slice(0, 200));
+    } finally {
+      inflight = false;
+    }
+  }
+  function refreshContext() {
+    if (document.hidden || !view) return;
+    const next = readContext();
+    const same = next && ctx && next.used === ctx.used && next.max === ctx.max;
+    if (same || (!next && !ctx)) return;
+    ctx = next;
+    paint();
+  }
+
+  // ---------- Soot (fixed-position host that sits on the composer's top edge) ----------
+  const CAT_KEY = 'bright-rainbow:cat-right';
+  let catOff = Number(localStorage.getItem(CAT_KEY));
+  if (!Number.isFinite(catOff) || localStorage.getItem(CAT_KEY) === null) catOff = 96;
+  const composerBox = (footer) => (footer.parentElement && footer.parentElement.closest('form')) || footer.parentElement || footer;
+  function placeCat() {
+    if (!cat || !mountedFooter) return;
+    const r = composerBox(mountedFooter).getBoundingClientRect();
+    const off = BR.clamp(catOff, 0, Math.max(0, r.width - 64));
+    cat.host.style.left = Math.round(r.right - 64 - off) + 'px';
+    cat.host.style.top = Math.round(r.top - 47) + 'px';
+  }
+  function ensureCat(footer) {
+    if (!BR.settings.cat) { if (cat) { cat.destroy(); cat = null; } return; }
+    if (!cat) {
+      const { host, root } = BR.shadowHost('cat', CSS.cat);
+      document.body.append(host);
+      const holder = BR.el('div');
+      root.append(holder);
+      let start = 0;
+      const soot = new SootKit.SootCat(holder, {
+        settings: BR.settings,
+        sfx: { purr: () => BR.debug.game && BR.debug.game.sfx.purr() },
+        onDragStart: () => { start = catOff; },
+        onDrag: (dx) => { catOff = start - dx; placeCat(); },
+        onDrop: () => { const r = composerBox(mountedFooter).getBoundingClientRect(); catOff = BR.clamp(catOff, 0, Math.max(0, r.width - 64)); localStorage.setItem(CAT_KEY, String(Math.round(catOff))); },
+      });
+      const input = composerBox(footer).querySelector('[contenteditable="true"], textarea');
+      soot.inputEl = input;
+      const onKey = () => soot.react('typing');
+      if (input) input.addEventListener('keydown', onKey);
+      cat = { host, soot, setLow: (on) => soot.setLow(on), react: (t, d) => soot.react(t, d), destroy() { if (input) input.removeEventListener('keydown', onKey); soot.destroy(); BR.dropHost(host); } };
+    }
+    placeCat();
+  }
+
+  // ---------- Mount lifecycle ----------
+  let mountedFooter = null;
+  function anchorIn(footer) {
+    const trig = footer.querySelector(TRIGGER);
+    if (!trig) return null;
+    let n = trig;
+    while (n.parentElement && n.parentElement !== footer) n = n.parentElement;
+    return n.parentElement === footer ? n : null;
+  }
+
+  function ensure() {
+    const footer = [...document.querySelectorAll(FOOTER)].find((f) => f.offsetParent !== null);
+    if (!footer) { teardown(); return; }
+    const trigWrap = anchorIn(footer);
+    if (!view || mountedFooter !== footer || !footer.contains(view.host)) {
+      teardown();
+      view = createView();
+      agent = createAgentChip();
+      mountedFooter = footer;
+      if (trigWrap && trigWrap.nextSibling) footer.insertBefore(agent.host, trigWrap.nextSibling); else footer.append(agent.host);
+      footer.append(view.host);
+      ctx = null;
+      paint();
+      refresh(false);
+      refreshContext();
+    }
+    ensureCat(footer);
+  }
+  function teardown() {
+    if (view) view.destroy(); if (agent) agent.destroy(); if (cat) cat.destroy();
+    view = agent = cat = null; mountedFooter = null;
+  }
+
+  BR.every(() => { if (document.hasFocus()) refresh(true); }, POLL_MS);
+  BR.every(refreshContext, CTX_MS);
+  BR.listen(document, 'visibilitychange', () => { if (!document.hidden) { refresh(false); refreshContext(); } });
+  BR.listen(window, 'focus', () => refresh(false));
+  BR.listen(window, 'resize', placeCat);
+  BR.on((type, d) => { if (cat) cat.react(type, d); });
+  BR.onSetting((k) => { if (k === 'cat' && mountedFooter) ensureCat(mountedFooter); });
+  BR.onCleanup(teardown);
+
+  return {
+    ensure,
+    refresh,
+    state: () => ({ groups: data.groups, context: ctx, mounted: !!(view && view.host.isConnected), agent: !!(agent && agent.host.isConnected), cat: !!cat }),
+  };
+})();

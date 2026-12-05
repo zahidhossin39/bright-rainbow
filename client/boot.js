@@ -1,9 +1,9 @@
-// Bright Rainbow — boot: one cheap ensure() tick (two querySelectors) keeps both
-// features mounted across React re-renders and conversation switches. Paused while hidden.
+// Bright Rainbow — boot: one cheap ensure() tick keeps every feature mounted across React
+// re-renders and conversation switches. Paused while hidden.
 
-const tick = () => { BR.safe(EffortSlider.ensure); BR.safe(QuotaChips.ensure); };
+const tick = () => { BR.safe(EffortSlider.ensure); BR.safe(HudBar.ensure); };
 BR.every(tick, 1500);
 tick();
 
-BR.state = () => ({ version: BR.version, effort: EffortSlider.state(), quota: QuotaChips.state(), debug: BR.debug });
-BR.refreshQuota = () => QuotaChips.refresh(true);
+BR.state = () => ({ version: BR.version, effort: EffortSlider.state(), hud: HudBar.state(), settings: BR.settings, debug: { ...BR.debug, game: undefined } });
+BR.refreshQuota = () => HudBar.refresh(true);

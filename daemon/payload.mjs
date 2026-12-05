@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CLIENT_DIR = path.join(ROOT, 'client');
-const SCRIPTS = ['core.js', 'slingshot-effort.js', 'quota-limits.js', 'boot.js'];
-const STYLES = { effort: 'effort.css', quota: 'quota.css' };
+const SCRIPTS = ['core.js', 'ember-game.js', 'hud-kit.js', 'soot-cat.js', 'slingshot-effort.js', 'hud-bar.js', 'boot.js'];
+const STYLES = { effort: 'effort.css', hud: 'hud.css', cat: 'cat.css' };
 
 export function buildPayload() {
   const read = (f) => fs.readFileSync(path.join(CLIENT_DIR, f), 'utf8');

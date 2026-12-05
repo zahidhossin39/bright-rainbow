@@ -53,7 +53,16 @@
     if (open) return; open = true;
     const p = document.createElement('div');
     p.dataset.testid = 'model-selector-panel';
-    for (const t of ['Gemini 4 Hydrogen', 'Claude Fable 5.2', 'Model list footer']) { const d = document.createElement('div'); d.className = 'item'; d.textContent = t; p.append(d); }
+    // Same shape as Antigravity 2.38: list block, separator, bottom group (usage, agent, separator, plan footer).
+    const mkEl = (cls, attrs, text) => { const d = document.createElement('div'); if (cls) d.className = cls; for (const k in attrs || {}) d.setAttribute(k, attrs[k]); if (text) d.textContent = text; return d; };
+    const list = mkEl('item-list'); list.append(mkEl('item', { 'data-testid': 'model-selector-header' }, 'Model'));
+    for (const t of ['Gemini 4 Hydrogen', 'Claude Fable 5.2']) list.append(mkEl('item', { role: 'menuitem', 'data-testid': 'model-selector-effort-group-row' }, t));
+    const bottom = mkEl('bottom');
+    bottom.append(mkEl('item', { role: 'menuitem', 'data-testid': 'model-selector-view-usage' }, 'View Usage'),
+      mkEl('item', { role: 'menuitem', 'data-testid': 'agent-selector-submenu' }, 'Main Agent'),
+      mkEl('', { role: 'separator' }),
+      mkEl('item', { role: 'menuitem', 'data-testid': 'model-selector-plan-footer' }, 'AI Pro - Upgrade'));
+    p.append(list, mkEl('', { role: 'separator' }), bottom);
     document.body.append(p);
     trig.setAttribute('aria-expanded', 'true');
   }
@@ -87,7 +96,21 @@
         ] }] } };
     },
   };
-  const fiberRoot = { memoizedProps: {}, child: { memoizedProps: { value: { theme: 'dark' } }, sibling: { memoizedProps: { value: ls } } } };
+  // Agent selector state (YRd in the real app) and the open conversation's context usage.
+  __mock.agentPicks = [];
+  const agentProps = {
+    agentCustomizations: [
+      { path: 'file:///a/reviewer.md', isGlobal: true, agent: { name: 'reviewer' } },
+      { path: 'file:///a/planner.md', isGlobal: false, agent: { name: 'planner' } },
+      { path: 'file:///a/off.md', isGlobal: true, agent: { name: 'retired', disabled: true } },
+    ],
+    selectedAgentScriptItem: undefined,
+    setSelectedAgentScriptItem(agent, path) { __mock.agentPicks.push(agent ? agent.name + '@' + path : 'main'); agentProps.selectedAgentScriptItem = agent; },
+  };
+  __mock.usage = { estimatedTokensUsed: 184000, maxContextTokens: 1000000, lastStepIndex: 12,
+    tokenGroups: [{ type: 1, numTokens: 12000 }, { type: 2, numTokens: 30000 }, { type: 5, numTokens: 8000 }, { type: 7, numTokens: 134000 }] };
+  const convo = { memoizedProps: { trajectory: { contextWindowUsage: __mock.usage, trajectorySlice: {} } } };
+  const fiberRoot = { memoizedProps: {}, child: { memoizedProps: { value: { theme: 'dark' } }, sibling: { memoizedProps: { value: ls }, sibling: { memoizedProps: agentProps, sibling: convo } } } };
   document.getElementById('root').__reactContainer$mock = { stateNode: { current: fiberRoot } };
 </script>
 </body>
