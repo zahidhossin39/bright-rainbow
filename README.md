@@ -51,3 +51,7 @@ npm run remove           # tear down the injected UI
 - It depends on Antigravity's internal DOM and React props (checked against 2.38.0). If a future update renames them, the features hide themselves instead of throwing errors.
 - The native effort submenu is left in place. The slider sits beside it rather than replacing it.
 - Models without effort tiers show a locked "Fixed" slider. Orchestrator planner effort isn't supported yet.
+
+## Deep dive
+
+See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) for the full architecture, the debug-flag launch problem and how it was solved, and a checklist for building the next plugin like this.
