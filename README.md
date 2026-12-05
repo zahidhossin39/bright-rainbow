@@ -55,3 +55,7 @@ npm run remove           # tear down the injected UI
 ## Deep dive
 
 See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) for the full architecture, the debug-flag launch problem and how it was solved, and a checklist for building the next plugin like this.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Not affiliated with Google or Antigravity.

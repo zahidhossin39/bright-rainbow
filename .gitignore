@@ -1,3 +1,4 @@
 tests/out/
 node_modules/
-graphify-out/
+graphify-out/*
+!graphify-out/GRAPH_REPORT.md
