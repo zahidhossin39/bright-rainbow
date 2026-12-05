@@ -115,7 +115,7 @@
     if (settings.keepOpen) return;
     if (!$('#panel').contains(e.target) && !$('#flyout').contains(e.target) && !$('#trigger').contains(e.target)) setOpen(false);
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { setOpen(false); closeAll(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { setOpen(false); closeAll(); setGear(false); } });
 
   // ---------- effort header readout
   let aimState = { aiming: false, predicted: -1 };
@@ -125,6 +125,44 @@
     if (aimState.aiming && aimState.predicted >= 0) { v.textContent = '→ ' + current.tiers[aimState.predicted]; v.classList.add('aim'); }
     else { v.textContent = current.tiers[current.tier]; v.classList.remove('aim'); }
   }
+
+  // ---------- effort settings (gear): the only user-facing options; saved between sessions
+  const SAVED = ['sound', 'calm', 'cat', 'guide'];
+  try { const st = JSON.parse(localStorage.getItem('br-settings') || '{}'); SAVED.forEach((k) => { if (k in st) settings[k] = st[k]; }); } catch {}
+  const saveSettings = () => localStorage.setItem('br-settings', JSON.stringify(Object.fromEntries(SAVED.map((k) => [k, settings[k]]))));
+  function applySetting(k) {
+    if (k === 'cat') cat.setEnabled(settings.cat);
+    const inp = document.querySelector(`.lab [data-k="${k}"]`);
+    if (inp) { if (inp.type === 'checkbox') inp.checked = !!settings[k]; else inp.value = settings[k]; }
+  }
+  function renderGear() {
+    const pop = $('#gearPop');
+    pop.replaceChildren();
+    const toggle = (k, title, sub, dim) => {
+      const row = el('div', 'gset' + (dim ? ' dim' : ''));
+      row.setAttribute('role', 'switch'); row.setAttribute('aria-checked', String(!!settings[k])); row.tabIndex = 0;
+      const txt = el('div', 'txt'); txt.append(el('b', null, title), el('small', null, sub));
+      row.append(txt, el('span', 'sw'));
+      const flip = () => { settings[k] = !settings[k]; saveSettings(); applySetting(k); renderGear(); };
+      row.addEventListener('click', flip);
+      row.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); } });
+      pop.append(row);
+    };
+    toggle('sound', 'Sound', settings.calm ? 'Muted by calm mode' : 'Twang, crash and purr', settings.calm);
+    toggle('calm', 'Calm mode', 'No shake or sound, fewer effects');
+    toggle('cat', 'Soot the cat', 'Companion on the composer');
+    pop.append(el('div', 'gsep'), el('div', 'glabel', 'Aim guide'));
+    const seg = el('div', 'seg');
+    for (const [v, label] of [['short', 'Short'], ['full', 'Full arc'], ['off', 'Off']]) {
+      const b = el('button', settings.guide === v ? 'on' : '', label);
+      b.addEventListener('click', () => { settings.guide = v; saveSettings(); applySetting('guide'); renderGear(); });
+      seg.append(b);
+    }
+    pop.append(seg);
+  }
+  function setGear(open) { $('#gearPop').hidden = !open; $('#gear').setAttribute('aria-expanded', String(open)); if (open) renderGear(); }
+  $('#gear').addEventListener('click', (e) => { e.stopPropagation(); setGear($('#gearPop').hidden); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#gearPop, #gear')) setGear(false); });
 
   // ---------- main agent picker (moved here from the model menu)
   const AGENTS = [{ name: 'Main Agent', desc: 'Plans and edits in this workspace' }];
@@ -197,6 +235,7 @@
   const cat = new window.BrightRainbowCat.SootCat($('.composer-wrap'), { settings, sfx: game.sfx });
   $('.input').addEventListener('keydown', () => cat.react('typing'));
   $('.send').addEventListener('click', () => cat.react('send'));
+  SAVED.forEach(applySetting);
   window.__proto = { game, settings, MODELS, QUOTA, ctx, limits, cat, get current() { return current; } };
   renderTrigger(); renderModels(); syncHud();
   setOpen(true);

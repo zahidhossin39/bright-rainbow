@@ -64,7 +64,8 @@
                 <div class="panel-title">Model</div>
                 <div class="models" id="models"></div>
                 <section class="effort" id="effort">
-                  <div class="effort-hdr"><span>Thinking effort</span><b class="effort-val" id="effortVal">Low</b></div>
+                  <div class="effort-hdr"><span>Thinking effort</span><span class="hdr-r"><b class="effort-val" id="effortVal">Low</b><button class="gear" id="gear" title="Effort settings" aria-label="Effort settings" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v2.5m0 13V21M3 12h2.5m13 0H21M5.6 5.6l1.8 1.8m9.2 9.2 1.8 1.8M5.6 18.4l1.8-1.8m9.2-9.2 1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
+                  <div class="gear-pop" id="gearPop" hidden></div>
                   <div class="br-game" id="game" tabindex="0" role="slider" aria-label="Thinking effort">
                     <canvas></canvas>
                     <div class="br-labels"></div>
@@ -92,7 +93,7 @@
   </div>
 </div>
 
-<aside class="lab" id="lab">
+<aside class="lab closed" id="lab">
   <button class="lab-head" id="labHead">Prototype lab <span>&#x2304;</span></button>
   <div class="lab-body">
     <label><input type="checkbox" data-k="sound" checked> Sound</label>
