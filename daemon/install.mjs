@@ -27,9 +27,11 @@ $flag = '--remote-debugging-port=0'; $mode = $env:BR_MODE
 $sh = New-Object -ComObject WScript.Shell
 $dirs = @("$env:APPDATA\Microsoft\Windows\Start Menu", "$env:ProgramData\Microsoft\Windows\Start Menu",
   [Environment]::GetFolderPath('Desktop'), "$env:PUBLIC\Desktop", "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch")
+if ($env:BR_SHORTCUT_DIRS) { $dirs = $env:BR_SHORTCUT_DIRS -split ';' }  # tests only
 foreach ($d in $dirs) {
   if (-not $d -or -not (Test-Path $d)) { continue }
-  Get-ChildItem $d -Recurse -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object {
+  # -Force: taskbar/Start pins live under the HIDDEN "Quick Launch\User Pinned" folder.
+  Get-ChildItem $d -Recurse -Force -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object {
     $l = $null; try { $l = $sh.CreateShortcut($_.FullName) } catch { return }
     if ($l.TargetPath -notmatch '\\antigravity\\Antigravity\.exe$') { return }
     $a = [string]$l.Arguments

@@ -6,7 +6,7 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node tests/e2e.mjs && node tests/relaunch-logic.test.mjs",
+    "test": "node tests/e2e.mjs && node tests/relaunch-logic.test.mjs && node tests/shortcuts.test.mjs",
     "test:relaunch-helper": "node tests/relaunch-helper.test.mjs",
     "dev": "node daemon/main.mjs --dev",
     "inject": "node daemon/main.mjs --once",
