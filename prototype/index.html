@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bright Rainbow — prototype</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="titlebar">
+    <nav class="menu"><span>Antigravity</span><span>Workspace</span><span>View</span><span>Window</span></nav>
+    <div class="winctl"><span>&#x2014;</span><span>&#x25A2;</span><span>&#x2715;</span></div>
+  </header>
+
+  <div class="toolbar">
+    <div class="tb-left">
+      <svg class="ic logo-a" viewBox="0 0 24 24"><path d="M4 20 12 4l8 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
+      <svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 5v14" stroke="currentColor" stroke-width="1.8"/></svg>
+      <svg class="ic" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="ic dim" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-4.5-4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </div>
+    <div class="tb-right"><span class="kebab">&#x22EE;</span><span class="open-ide">Open IDE</span></div>
+  </div>
+
+  <div class="body">
+    <aside class="sidebar">
+      <button class="new-conv"><span>+</span> New Conversation</button>
+      <div class="nav-item"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Automations</div>
+      <div class="nav-item"><svg class="ic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></g></svg>Plugins</div>
+      <div class="projects-hdr"><span>Projects</span><svg class="ic sm" viewBox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h4m4 0h8M14 5v4m-6 6v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+      <div class="proj"><span class="folder">&#x1F5C0;</span>demo-app</div>
+      <div class="conv"><span>Refactor auth middleware</span><em>3d</em></div>
+      <div class="conv"><span>Fix flaky upload test</span><em>9d</em></div>
+      <div class="conv"><span>Dark mode tokens</span><em>17d</em></div>
+      <div class="proj"><span class="folder">&#x1F5C0;</span>Anti-gravity plugins</div>
+      <div class="conv active"><span>Slingshot effort prototype</span><em>now</em></div>
+      <div class="conv"><span>Quota chips polish</span><em>1d</em></div>
+      <div class="conv"><span>Debug-flag launch paths</span><em>1d</em></div>
+      <div class="proj"><span class="folder">&#x1F5C0;</span>notes</div>
+      <div class="proj"><span class="folder">&#x1F5C0;</span>playground</div>
+      <div class="settings"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6l1.4 1.4m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Settings</div>
+    </aside>
+
+    <main class="main">
+      <div class="hero">
+        <svg class="hero-logo" viewBox="0 0 100 80"><defs><linearGradient id="arch" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3f"/><stop offset="1" stop-color="#151517"/></linearGradient></defs><path d="M8 78C22 50 34 4 50 4s28 46 42 74c-14-6-22-34-42-34S22 72 8 78Z" fill="url(#arch)"/></svg>
+        <h1>Hey there. What's next?</h1>
+      </div>
+
+      <div class="composer-wrap">
+        <div class="ctx-row">
+          <span class="ctx-chip"><svg class="ic sm" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 20h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>This PC</span>
+          <span class="ctx-chip">Local Checkout <span class="chev">&#x2304;</span></span>
+        </div>
+        <div class="composer">
+          <div class="input" contenteditable="true" data-placeholder="Ask anything, @ to mention, / for commands"></div>
+          <div class="footer">
+            <button class="icon-btn plus" title="Add context">+</button>
+            <div class="trigger-wrap">
+              <button class="model-trigger" id="trigger" data-testid="model-selector-trigger"></button>
+              <div class="panel" id="panel" data-testid="model-selector-panel" hidden>
+                <section class="effort" id="effort">
+                  <div class="effort-hdr"><span>Thinking effort</span><b class="effort-val" id="effortVal">Low</b></div>
+                  <div class="br-game" id="game" tabindex="0" role="slider" aria-label="Thinking effort">
+                    <canvas></canvas>
+                    <div class="br-labels"></div>
+                  </div>
+                </section>
+                <div class="panel-title">Model</div>
+                <div class="models" id="models"></div>
+                <div class="sep"></div>
+                <div class="row" id="viewUsage"><svg class="ic sm" viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m12 16 4-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>View Usage<span class="chev-r">&#x203A;</span></div>
+                <div class="row"><svg class="ic sm" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v4M9 13h.01M15 13h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Main Agent<span class="chev-r">&#x203A;</span></div>
+                <div class="sep"></div>
+                <div class="upsell"><div><b>AI Pro</b><small>Higher limits on Ultra</small></div><button>Upgrade</button></div>
+              </div>
+              <div class="flyout" id="flyout" hidden></div>
+            </div>
+            <div class="quota" id="quota"></div>
+            <span class="spacer"></span>
+            <button class="turbo"><svg class="ic sm" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6l-7-3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Turbo <span class="chev">&#x2304;</span></button>
+            <button class="icon-btn" title="Voice"><svg class="ic sm" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+            <button class="send" title="Send"><svg viewBox="0 0 24 24"><path d="M6 18V9m4 9V6m4 12v-7m4 7V8" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="quota-card" id="quotaCard" hidden></div>
+    </main>
+  </div>
+</div>
+
+<aside class="lab" id="lab">
+  <button class="lab-head" id="labHead">Prototype lab <span>&#x2304;</span></button>
+  <div class="lab-body">
+    <label><input type="checkbox" data-k="sound" checked> Sound</label>
+    <label><input type="checkbox" data-k="shake" checked> Screen shake</label>
+    <label><input type="checkbox" data-k="slowmo" checked> Slow-mo on top tier</label>
+    <label><input type="checkbox" data-k="hitStop" checked> Hit-stop freeze</label>
+    <label><input type="checkbox" data-k="keepOpen" checked> Keep menu open</label>
+    <label>Aim guide
+      <select data-k="guide"><option value="full">Full arc</option><option value="short" selected>Short</option><option value="off">Off</option></select>
+    </label>
+    <label>Gravity <input type="range" data-k="gravity" min="0.6" max="1.6" step="0.05" value="1"></label>
+    <p class="lab-tip">Drag the ember back and let go. Or click a tower or label, or use the arrow keys.</p>
+  </div>
+</aside>
+
+<script src="slingshot.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
