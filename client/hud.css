@@ -15,11 +15,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .agent-wrap { position: relative; }
 .agent-chip { display: flex; align-items: center; gap: 7px; white-space: nowrap; padding: 6px 10px; border-radius: 10px; color: #cfcfd3; font-size: 14px; }
 .agent-chip:hover, .agent-chip.open { background: #18181b; }
-.agent-pop { left: 0; width: 280px; padding: 6px; max-height: 360px; overflow: auto; }
+.agent-pop { left: 0; width: 290px; padding: 6px; max-height: 360px; overflow: auto; scrollbar-width: thin; scrollbar-color: #3a3a40 transparent; }
 .agent-pop .opt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 9px; cursor: pointer; }
 .agent-pop .opt:hover { background: #1c1c1f; }
 .agent-pop .opt b { font-weight: 500; display: block; font-size: 14px; }
-.agent-pop .opt small { color: var(--muted); }
+.agent-pop .opt small { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
+.agent-pop .opt > div { min-width: 0; }
 .agent-pop .opt .ck { margin-left: auto; color: var(--text); }
 .agent-pop .link { color: var(--muted); padding: 8px 10px; border-top: 1px solid var(--line); margin-top: 4px; cursor: pointer; }
 .agent-pop .link:hover { color: var(--text); }

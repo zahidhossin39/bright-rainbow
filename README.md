@@ -1,16 +1,26 @@
 # Bright Rainbow
 
-Antigravity plugin that adds a game-like effort picker, a live usage HUD and a small cat to the composer.
+Antigravity plugin that adds a game-like effort picker, a live usage HUD, a small cat on the composer and ink koi swimming in the background.
 
 ## Features
 
 - **Ember slingshot effort picker:** sits at the bottom of the model menu. Pull the ember back, aim and release at one of the towers (Low, Med, High, XHigh); the tower you hit becomes the thinking effort. The dotted aim guide shows where the shot will land, and that is exactly what gets picked. A full pull reaches XHigh. You can also click a label or use the arrow keys. Five aimed direct hits in a row turn the ember gold.
-- **Settings gear** in the Thinking effort header: Sound, Calm mode (no shake or sound, fewer effects), Cat (Off / Black / White) and Aim guide (Short / Full / Off). Settings are saved on this machine.
+- **Settings gear** in the Thinking effort header: Sound, Calm (no shake or sound, fewer effects, slower koi), Koi, Cat (Off / Black / White) and Aim guide (Short / Full / Off). Settings are saved on this machine.
 - **Usage HUD** in the composer, next to Turbo:
   - **Context gauge:** the conversation's real token use against the model's real context window (a 1M model shows 1M, a 512K model shows 512K). Click it for a breakdown: System, Tools, Skills & agents, Conversation.
   - **5h and Wk limit cells:** fill to the remaining quota. Hover for the % left and reset time; click for tank cards with a pace forecast.
 - **Main Agent chip:** moved out of the model menu into the composer. Lists your enabled agents and switches using Antigravity's own selector.
 - **Tidier model menu:** View Usage, Main Agent and the upgrade banner are hidden (they come back when the plugin is removed).
+
+## Koi background
+
+Two ink-brush koi swim behind the main panel: one solid, one outlined, like yin and yang. They sit behind the page content, so text stays on top and clicks pass straight through.
+
+- **They really swim.** Each fish is drawn live, not played from an image: a chain of joints follows the head and a wave travels down the body, so they bend into turns, glide, and trail their fins.
+- **They wander everywhere**, sometimes off one edge and back in from another. Every so often the two circle each other into a yin-yang, then drift apart.
+- **They're shy.** Move the pointer close and the fish darts away.
+- **Colours follow the theme:** pale ink on the dark theme, dark ink on the light one. They are fainter inside a conversation than on the home screen.
+- **Cost:** about 30 frames a second, and only the small area around each fish is redrawn (about 0.2 ms per frame on the test machine). The animation stops completely while the window is hidden or not focused, and with "reduce motion" turned on in the OS the fish are drawn once and stay still. Turn it off with **Koi** in the gear menu.
 
 ## The cat
 
@@ -39,7 +49,7 @@ Drag the cat to move it; it remembers the spot. It costs nothing while idle: no 
 - `client/` is the injected UI: plain DOM + SVG inside Shadow DOM, with no frameworks, `innerHTML`, `eval` or network calls.
   - Effort: reads `effortIndex` / `selectedModel` from the model selector's React props once each time the panel opens, then commits through the raw `setSelectedModel` when the shot lands, so the menu stays open.
   - Quota: calls the app's own in-renderer `retrieveUserQuotaSummary()`. It polls every 30 s and pauses while the window is hidden or not focused.
-- Performance: nothing animates while the slider or the cat is idle. Aiming redraws only on pointer events, and `requestAnimationFrame` runs only during flight and impact. The tick that keeps both features mounted runs every 1.5 s and costs two `querySelector` calls.
+- Performance: nothing animates while the slider or the cat is idle (the koi background is the one continuous animation; see above for its cost and how to turn it off). Aiming redraws only on pointer events, and `requestAnimationFrame` runs only during flight and impact. The tick that keeps both features mounted runs every 1.5 s and costs two `querySelector` calls.
 
 ## Install
 
@@ -66,17 +76,18 @@ This removes the injected UI from open windows, strips the flag from your shortc
 ## Develop
 
 ```powershell
-npm test                 # e2e: headless Chrome + mock workbench + the real daemon (48 checks)
+npm test                 # e2e: headless Chrome + mock workbench + the real daemon (59 checks, including Antigravity 2.39 data shapes)
 npm run dev              # live inject into running Antigravity, hot-reload on client/ edits
 npm run state            # print injected state from the running app
 npm run remove           # tear down the injected UI
 node tools/eval.mjs "<js>"   # run an expression in the live window (debugging)
 node tools/shot.mjs out.png # screenshot the live window
+node tools/click.mjs x y     # real mouse click in the live window
 ```
 
 ## Limits
 
-- It depends on Antigravity's internal DOM and React props (checked against 2.38.0). If a future update renames them, the features hide themselves instead of throwing errors.
+- It depends on Antigravity's internal DOM and React props (checked against 2.38.0 and 2.39.0; 2.39 moved the quota, agent and context data, and both layouts are supported). If a future update renames them, the features hide themselves instead of throwing errors.
 - The native effort submenu is left in place. The slider sits beside it rather than replacing it.
 - Models without effort tiers show a locked "Fixed" slider. Orchestrator planner effort isn't supported yet.
 
