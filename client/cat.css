@@ -1,6 +1,7 @@
 :host { all: initial; font-family: inherit; color: #ececee; --text: #ececee; --muted: #8d8d93; --faint: #5d5d63; --panel: #141416; --card: #1b1b1e; --line: #262629; --line-2: #323236; --br-accent: #ffd166; }
 * { box-sizing: border-box; }
-:host { position: fixed; z-index: 30; width: 64px; height: 52px; display: block; }
+:host { position: fixed; z-index: 30; width: 64px; height: 52px; display: block; transition: opacity .15s ease; }
+:host([data-dim]) { opacity: .12; pointer-events: none; }
 :host([hidden]) { display: none; }
 
 /* ---------- coats ---------- */

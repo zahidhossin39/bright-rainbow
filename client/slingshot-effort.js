@@ -126,7 +126,7 @@ const EffortSlider = (() => {
     setHeader();
     BR.debug.game = game;
 
-    // ---- gear popover (Sound / Calm / Soot / Aim guide)
+    // ---- gear popover (Sound / Calm / Koi, Cat, Aim guide)
     function renderPop() {
       pop.replaceChildren();
       const toggle = (k, title, tip, dim) => {
@@ -135,10 +135,13 @@ const EffortSlider = (() => {
         const flip = () => { BR.setSetting(k, !BR.settings[k]); renderPop(); };
         row.addEventListener('click', flip);
         row.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); } });
-        pop.append(row);
+        toggles.append(row);
       };
+      const toggles = BR.el('div', { class: 'gsets' });
+      pop.append(toggles);
       toggle('sound', 'Sound', BR.settings.calm ? 'Muted by calm mode' : 'Twang, crash and purr', BR.settings.calm);
-      toggle('calm', 'Calm mode', 'No shake or sound, fewer effects');
+      toggle('calm', 'Calm', 'Calm mode: no shake or sound, fewer effects, slower koi');
+      toggle('koi', 'Koi', 'Ink koi swimming in the background');
       const segRow = (label, tip, options, current, pick) => {
         const seg = BR.el('div', { class: 'seg', role: 'radiogroup', 'aria-label': label });
         for (const [v, text] of options) {

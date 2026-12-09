@@ -149,6 +149,32 @@ try {
     await mouse('mouseMoved', 5, 5);
   }
 
+  // ---- Koi background ----
+  await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await waitFor(`!!document.querySelector('canvas[data-bright-rainbow="koi"]')`, 4000);
+  const koi = await ev(`(() => { const c = document.querySelector('canvas[data-bright-rainbow="koi"]'), cs = getComputedStyle(c), p = c.parentElement;
+    return { parent: p.id, z: cs.zIndex, pe: cs.pointerEvents, iso: getComputedStyle(p).isolation, fills: c.clientWidth === p.clientWidth && c.clientHeight === p.clientHeight }; })()`);
+  check('koi canvas sits behind the main panel content', koi.parent === 'panel' && koi.z === '-1' && koi.pe === 'none' && koi.iso === 'isolate' && koi.fills, JSON.stringify(koi));
+  const swim = await ev(`(async () => { const k = __brightRainbow.debug.koi, a = k.fish.map(f => [f.x, f.y]); const f0 = k.frames;
+    await new Promise(r => setTimeout(r, 1200)); const self = k.frames - f0;
+    for (let i = 0; i < 90; i++) k.tick(1 / 30);
+    const moved = k.fish.map((f, i) => Math.round(Math.hypot(f.x - a[i][0], f.y - a[i][1])));
+    const px = k.g.getImageData(0, 0, k.canvas.width, k.canvas.height).data; let inked = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 40) inked++;
+    return { self, moved, inked, running: __brightRainbow.state().koi.running }; })()`);
+  check('koi swim on their own at about 30 fps and draw ink', swim.running && swim.self >= 20 && swim.self <= 45 && swim.moved.every((m) => m > 30) && swim.inked > 1500, JSON.stringify(swim));
+  await shot('koi');
+  const shy = await ev(`(() => { const k = __brightRainbow.debug.koi, f = k.fish[0]; k.ptr = { x: f.x + 20, y: f.y, at: performance.now() }; const v0 = f.v; for (let i = 0; i < 20; i++) k.tick(1 / 30); k.ptr = null; return { v0: Math.round(v0), v1: Math.round(f.v) }; })()`);
+  check('koi dart away from the pointer', shy.v1 > shy.v0 * 1.5, JSON.stringify(shy));
+  const circ = await ev(`(() => { const k = __brightRainbow.debug.koi; k.fish[0].x = k.w * .45; k.fish[0].y = k.h * .4; k.fish[1].x = k.w * .55; k.fish[1].y = k.h * .5; k.nextCircle = 0; for (let i = 0; i < 240; i++) k.tick(1 / 30);
+    const c = k.circle; if (!c) return null; const d = k.fish.map(f => Math.hypot(f.x - c.x, f.y - c.y) / c.r); const a = k.fish.map(f => Math.atan2(f.y - c.y, f.x - c.x)); let gap = Math.abs(a[0] - a[1]); if (gap > Math.PI) gap = 2 * Math.PI - gap;
+    return { d: d.map(x => +x.toFixed(2)), gap: +gap.toFixed(2) }; })()`);
+  check('koi circle each other into a yin-yang', circ && circ.d.every((d) => d > 0.6 && d < 1.5) && circ.gap > 2.2, JSON.stringify(circ));
+  await shot('koi-yinyang');
+  await ev(`__brightRainbow.setSetting('koi', false)`);
+  check('turning Koi off removes the canvas and restores the panel', await ev(`!document.querySelector('[data-bright-rainbow="koi"]') && document.querySelector('#panel').style.isolation === ''`));
+  await ev(`__brightRainbow.setSetting('koi', true)`);
+  check('turning Koi on brings it back', await waitFor(`!!document.querySelector('canvas[data-bright-rainbow="koi"]') && __brightRainbow.state().koi.running`, 2000));
+
   // ---- Soot ----
   check('Soot sits on the composer edge', await ev(`(() => { const c = document.querySelector('[data-bright-rainbow="cat"]'); const f = document.querySelector('.agy-composer-footer').parentElement.getBoundingClientRect(); const r = c.getBoundingClientRect(); return r.bottom > f.top - 6 && r.bottom < f.top + 12 && r.right <= f.right; })()`));
 
@@ -207,7 +233,7 @@ try {
   const gear = await rectOf(`${EFFORT}.querySelector('.gear')`);
   await click(gear.cx, gear.cy);
   await sleep(100);
-  check('gear opens settings (Sound, Calm, Cat, Aim)', /Sound.*Calm mode.*Cat.*Off.*Black.*White.*Aim/.test(await ev(`${EFFORT}.querySelector('.gear-pop').textContent`)));
+  check('gear opens settings (Sound, Calm, Cat, Aim)', /Sound.*Calm.*Koi.*Cat.*Off.*Black.*White.*Aim/.test(await ev(`${EFFORT}.querySelector('.gear-pop').textContent`)));
   const calmRow = await rectOf(`${EFFORT}.querySelectorAll('.gset')[1]`);
   await click(calmRow.cx, calmRow.cy);
   check('calm mode toggles and is saved', (await ev('__brightRainbow.settings.calm')) === true && (await ev(`JSON.parse(localStorage.getItem('bright-rainbow:settings')).calm`)) === true);
@@ -234,9 +260,9 @@ try {
   check('cat stands, walks with a leg gait, then sits down elsewhere', walk.standing && walk.walking && walk.legAnim === 'gait' && Math.abs(walk.moved) >= 16 && walk.sat, JSON.stringify(walk));
   const avoid = await ev(`(async () => { const soot = __brightRainbow.debug.soot, h = soot.host.getRootNode().host;
     const chips = [...document.querySelectorAll('[data-testid="input-box-bottom-toolbar"] button')].map(b => b.getBoundingClientRect().right);
-    const edge = Math.max(...chips); let worst = Infinity;
-    for (let k = 0; k < 6; k++) { const res = soot.opts.onWalk(-400, 2000); if (res) await new Promise(r => setTimeout(r, res.ms + 50)); soot.opts.onWalkEnd(); worst = Math.min(worst, h.getBoundingClientRect().left); }
-    return { edge: Math.round(edge), catLeft: Math.round(worst) }; })()`);
+    const edge = Math.max(...chips); let worst = Infinity; soot.stopWalk(); soot.nextAct = Date.now() + 1e9; const log = [__brightRainbow.debug.catGeo()];
+    for (let k = 0; k < 6; k++) { const res = soot.opts.onWalk(-400, 2000); if (res) await new Promise(r => setTimeout(r, res.ms + 50)); soot.opts.onWalkEnd(); worst = Math.min(worst, h.getBoundingClientRect().left); log.push(__brightRainbow.debug.catGeo().left); }
+    return { edge: Math.round(edge), catLeft: Math.round(worst), log }; })()`);
   check('strolls never wander over the workspace chips', avoid.catLeft >= avoid.edge, JSON.stringify(avoid));
   // Click opens the emote picker; each emote plays its props and cleans up after itself.
   const catR = await rectOf(`document.querySelector('[data-bright-rainbow="cat"]')`);
@@ -293,6 +319,25 @@ try {
   check('no duplicate hosts after reload', await waitFor(`document.querySelectorAll('[data-bright-rainbow="hud"]').length === 1 && document.querySelectorAll('[data-bright-rainbow="cat"]').length === 1`, 4000));
 
   check('zero page errors', errors.length === 0 && (await ev('__brightRainbow.debug.errors.length')) === 0, errors.concat(await ev('__brightRainbow.debug.errors')).join(' | '));
+
+  // ---- Antigravity 2.39 shapes: same features, data found in the new places ----
+  await ev(`sessionStorage.setItem('shape', '239'); window.__brBefore239 = true`);
+  await page.send('Page.reload');
+  await waitFor('!!window.__brightRainbow && !window.__brBefore239');
+  check('2.39: limits load from the cloud-code service', await waitFor(`(() => { const h = document.querySelector('[data-bright-rainbow="hud"]'); return !!h && h.shadowRoot.querySelectorAll('.cell-pill').length === 2 && __mock.quotaCalls > 0; })()`, 6000));
+  check('2.39: context gauge reads the conversation hook state', await waitFor(`(() => { const h = document.querySelector('[data-bright-rainbow="hud"]'); const g = h && h.shadowRoot.querySelector('.ctx-gauge'); return !!g && /184K/.test(g.textContent) && /1M/.test(g.textContent); })()`, 8000), await ev(`JSON.stringify(__brightRainbow.state().hud.context)`));
+  {
+    const chip = await rectOf(`${AGENT}.querySelector('.agent-chip')`);
+    await click(chip.cx, chip.cy); await sleep(300);
+    const names = await ev(`[...${AGENT}.querySelectorAll('.agent-pop .opt b')].map(b => b.textContent).join(',')`);
+    check('2.39: agent list comes from the agent service (hidden and disabled skipped)', names === 'Main Agent,reviewer,planner' && (await ev('JSON.stringify(__mock.agentUris)')) === '["file:///d%3A/proj"]', names + ' ' + (await ev('JSON.stringify(__mock.agentUris)')));
+    const row = await rectOf(`${AGENT}.querySelectorAll('.agent-pop .opt')[1]`);
+    const under = await ev(`(() => { const e = document.elementFromPoint(${row.cx}, ${row.cy}); return e ? document.elementsFromPoint(${row.cx}, ${row.cy}).slice(0, 4).map(n => n.tagName + '.' + (n.getAttribute('data-bright-rainbow') || n.id || n.className)).join(' > ') + ' vw=' + innerWidth + ' comp=' + JSON.stringify(document.querySelector('#composer').getBoundingClientRect().toJSON()) + ' open=' + !${AGENT}.querySelector('.agent-pop').hidden : 'none'; })()`);
+    await click(row.cx, row.cy); await sleep(300);
+    check('2.39: picking an agent calls the setter and updates the chip', (await ev('__mock.agentPicks.join()')) === 'reviewer@file:///a/reviewer.md' && (await ev(`${AGENT}.querySelector('.agent-chip').textContent`)).includes('reviewer'), (await ev('__mock.agentPicks.join()')) + ' | ' + (await ev(`${AGENT}.querySelector('.agent-chip').textContent`)) + ' | ' + JSON.stringify(row) + ' | under: ' + under);
+  }
+  check('2.39: zero errors', (await ev('__brightRainbow.debug.errors.length')) === 0, (await ev('__brightRainbow.debug.errors')).join(' | '));
+  await ev(`sessionStorage.removeItem('shape')`);
 
   // Teardown through the daemon CLI.
   const rm = spawn(process.execPath, [path.join(HERE, '..', 'daemon', 'main.mjs'), '--remove'], { env: { ...process.env, BR_DEVTOOLS_FILE: portFile } });

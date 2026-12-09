@@ -6,7 +6,7 @@
 <style>
   body { margin: 0; background: #0b0b0e; color: #ddd; font: 13px system-ui; height: 100vh; display: flex; flex-direction: column; justify-content: flex-end; }
   body.light { background: #fafafa; color: #222; }
-  #composer { margin: 0 auto 12px; width: min(720px, calc(100vw - 16px)); border: 1px solid #333; border-radius: 14px; padding: 8px; overflow: hidden; box-sizing: border-box; }
+  #composer { margin: 0 auto 12px; width: min(720px, calc(100vw - 16px)); border: 1px solid #333; border-radius: 14px; padding: 8px; box-sizing: border-box; }
   .agy-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
   .left { display: flex; flex: 1; min-width: 0; align-items: center; gap: 4px; }
   .right { display: flex; flex: none; align-items: center; gap: 4px; }
@@ -23,6 +23,8 @@
 </head>
 <body class="theme-standalone theme-dark dark dark-theme">
 <div id="root">
+ <div id="panel" style="position:relative;overflow:hidden;background:#070708;height:100vh;display:flex;flex-direction:column;justify-content:flex-end">
+  <h1 data-testid="home-greeting" style="text-align:center;font-weight:400;margin:0 0 120px">Where should we pick up?</h1>
   <div id="composer">
     <div data-testid="input-box-bottom-toolbar"><div class="chips"><button class="chip">This Computer</button><button class="chip">Anti-gravity plugins</button><button class="chip">Local Checkout</button></div></div>
     <div class="card">
@@ -33,6 +35,7 @@
       </div>
     </div>
   </div>
+ </div>
 </div>
 <script>
   // ---- Fake React state mirroring the shapes probed from Antigravity 2.38 ----
@@ -117,7 +120,18 @@
   __mock.usage = { estimatedTokensUsed: 184000, maxContextTokens: 1000000, lastStepIndex: 12,
     tokenGroups: [{ type: 1, numTokens: 12000 }, { type: 2, numTokens: 30000 }, { type: 5, numTokens: 8000 }, { type: 7, numTokens: 134000 }] };
   const convo = { memoizedProps: { trajectory: { contextWindowUsage: __mock.usage, trajectorySlice: {} } } };
-  const fiberRoot = { memoizedProps: {}, child: { memoizedProps: { value: { theme: 'dark' } }, sibling: { memoizedProps: { value: ls }, sibling: { memoizedProps: agentProps, sibling: convo } } } };
+  let fiberRoot = { memoizedProps: {}, child: { memoizedProps: { value: { theme: 'dark' } }, sibling: { memoizedProps: { value: ls }, sibling: { memoizedProps: agentProps, sibling: convo } } } };
+  // ---- Antigravity 2.39 shapes (sessionStorage.shape = '239'): the quota client moved to a service that takes
+  // (forceRefresh), agents come from agentService.getAgentScripts(), and context usage lives in a hook.
+  if (sessionStorage.getItem('shape') === '239') {
+    const svc = { retrieveUserQuotaSummary: async (force) => { if (force && typeof force === 'object') throw new Error('cannot encode field force_refresh to JSON: expected boolean, got object'); return ls.retrieveUserQuotaSummary(); } };
+    const scripts = { agentScriptsEnabled: true, selectedAgentScriptItem: undefined, workspaceScriptsDir: 'file:///d%3A/proj/.agents/agents',
+      setSelectedAgentScriptItem(agent, path) { __mock.agentPicks.push(agent ? agent.name + '@' + path : 'main'); scripts.selectedAgentScriptItem = agent; } };
+    const agentService = { getAgentScripts: async (uris) => { __mock.agentUris = uris; return { agentScripts: [], agentCustomizations: [...agentProps.agentCustomizations, { path: 'file:///b/ghost.md', isBuiltin: true, agent: { name: 'ghost', hidden: true } }] }; } };
+    const hook = (v, next) => ({ memoizedState: v, next: next || null });
+    const convo239 = { memoizedProps: {}, memoizedState: hook(0, hook(null, hook({ trueState: { state: { agentState: { contextWindowUsage: __mock.usage } } } }))) };
+    fiberRoot = { memoizedProps: {}, child: { memoizedProps: { services: { core: { cloudCodeService: svc } }, agentService }, sibling: { memoizedProps: { agentScripts: scripts }, sibling: convo239 } } };
+  }
   document.getElementById('root').__reactContainer$mock = { stateNode: { current: fiberRoot } };
 </script>
 </body>

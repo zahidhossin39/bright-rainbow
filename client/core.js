@@ -100,8 +100,8 @@ BR.fiberOf = (node) => {
   return null;
 };
 
-// Breadth-first search of the React tree from the root container for a fiber whose props match.
-BR.findProps = (match, limit = 6000) => {
+// Breadth-first walk of the current React tree. visit(fiber) returns a truthy value to stop with it.
+BR.walkFibers = (visit, limit = 12000) => {
   const rootEl = document.getElementById('root') || document.body.firstElementChild;
   let start = null;
   for (const node of [rootEl, document.body.firstElementChild]) {
@@ -113,12 +113,23 @@ BR.findProps = (match, limit = 6000) => {
   const queue = start ? [start] : [];
   for (let seen = 0; queue.length && seen < limit; seen++) {
     const f = queue.shift();
-    const p = f.memoizedProps;
-    if (p && typeof p === 'object' && BR.safe(match, p)) return p;
+    const hit = BR.safe(visit, f);
+    if (hit) return hit;
     if (f.child) queue.push(f.child);
     if (f.sibling) queue.push(f.sibling);
   }
   return null;
+};
+
+// First fiber props object that matches.
+BR.findProps = (match, limit = 6000) => BR.walkFibers((f) => { const p = f.memoizedProps; return p && typeof p === 'object' && match(p) ? p : null; }, limit);
+
+// The values a function component's hooks hold (useState, useReducer, useMemo, ...).
+BR.hookStates = (fiber) => {
+  const out = [];
+  let s = fiber.memoizedState;
+  for (let i = 0; s && typeof s === 'object' && 'memoizedState' in s && i < 16; i++, s = s.next) out.push(s.memoizedState);
+  return out;
 };
 
 // The app's Redux store (cached weakly; re-found if the app remounts).
@@ -138,14 +149,14 @@ BR.findProps = (match, limit = 6000) => {
 // User-facing settings (the gear in the effort card). Saved per machine in localStorage.
 {
   const KEY = 'bright-rainbow:settings';
-  const defaults = { sound: true, calm: false, cat: true, catColor: 'black', guide: 'short', shake: true, slowmo: true, hitStop: true, gravity: 1 };
+  const defaults = { sound: true, calm: false, cat: true, catColor: 'black', koi: true, guide: 'short', shake: true, slowmo: true, hitStop: true, gravity: 1 };
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
   BR.settings = Object.assign({}, defaults, saved);
   const listeners = new Set();
   BR.setSetting = (k, v) => {
     BR.settings[k] = v;
-    try { localStorage.setItem(KEY, JSON.stringify({ sound: BR.settings.sound, calm: BR.settings.calm, cat: BR.settings.cat, catColor: BR.settings.catColor, guide: BR.settings.guide })); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify({ sound: BR.settings.sound, calm: BR.settings.calm, cat: BR.settings.cat, catColor: BR.settings.catColor, koi: BR.settings.koi, guide: BR.settings.guide })); } catch {}
     for (const fn of listeners) BR.safe(fn, k, v);
   };
   BR.onSetting = (fn) => { listeners.add(fn); BR.onCleanup(() => listeners.delete(fn)); };

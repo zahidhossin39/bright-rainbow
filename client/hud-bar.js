@@ -14,31 +14,30 @@ const HudBar = (() => {
   let lsRef = null;
   let lsMissAt = 0;
 
+  // 2.38 kept the client on a context provider (props.value); 2.39 moved it to
+  // props.services.core.cloudCodeService, with copies held in hooks.
+  const isLs = (o) => !!o && typeof o === 'object' && typeof o.retrieveUserQuotaSummary === 'function';
   function findClient() {
     const cached = lsRef && lsRef.deref();
     if (cached) return cached;
     if (Date.now() - lsMissAt < STALE_MS) return null;
-    const rootEl = document.getElementById('root') || document.body.firstElementChild;
-    let start = null;
-    for (const node of [rootEl, document.body.firstElementChild]) {
-      if (!node) continue;
-      const k = Object.keys(node).find((x) => x.startsWith('__reactContainer$') || x.startsWith('__reactFiber$'));
-      if (k) { start = node[k]; break; }
-    }
-    if (start && start.stateNode && start.stateNode.current) start = start.stateNode.current;
-    const queue = start ? [start] : [];
-    for (let seen = 0; queue.length && seen < 4000; seen++) {
-      const f = queue.shift();
-      const v = f.memoizedProps && f.memoizedProps.value;
-      if (v && typeof v === 'object' && typeof v.retrieveUserQuotaSummary === 'function' && typeof v.getUserStatus === 'function') {
-        lsRef = new WeakRef(v);
-        return v;
+    const hit = BR.walkFibers((f) => {
+      const p = f.memoizedProps;
+      if (p && typeof p === 'object') {
+        if (isLs(p.value)) return p.value;
+        const svc = p.services && p.services.core && p.services.core.cloudCodeService;
+        if (isLs(svc)) return svc;
       }
-      if (f.child) queue.push(f.child);
-      if (f.sibling) queue.push(f.sibling);
-    }
+      for (const s of BR.hookStates(f)) { if (isLs(s)) return s; if (Array.isArray(s) && isLs(s[0])) return s[0]; }
+      return null;
+    }, 6000);
+    if (hit) { lsRef = new WeakRef(hit); return hit; }
     lsMissAt = Date.now();
     return null;
+  }
+  // 2.39's service takes (forceRefresh) and rejects a request object; 2.38's client takes the object.
+  async function quotaCall(ls) {
+    try { return await ls.retrieveUserQuotaSummary(); } catch { return ls.retrieveUserQuotaSummary({}); }
   }
 
   // ---------- Parsing ----------
@@ -107,7 +106,21 @@ const HudBar = (() => {
     { label: 'Skills & agents', types: [5, 6, 8, 10] },
     { label: 'Conversation', types: [7] },
   ];
+  const usageIn = (o) => {
+    if (!o || typeof o !== 'object') return null;
+    const a = (o.trueState && o.trueState.state) || o.state || o;
+    const u = (a.agentState && a.agentState.contextWindowUsage) || a.contextWindowUsage || o.contextWindowUsage;
+    return u && Number(u.maxContextTokens) > 0 ? u : null;
+  };
+  let usageVia = '', deepAt = 0;
   function findUsage() {
+    // Fast path (2.39): the open conversation's agent state is held in a hook.
+    const hook = BR.walkFibers((f) => { for (const s of BR.hookStates(f)) { const u = usageIn(s); if (u) return u; } return null; }, 9000);
+    if (hook) { usageVia = 'hook'; return hook; }
+    // Slow path (2.38, unknown shapes): look two levels into every props object. Throttled unless
+    // it is what worked last time, because it touches far more objects.
+    if (usageVia !== 'props' && Date.now() - deepAt < 12000) return null;
+    deepAt = Date.now();
     const seen = new WeakSet();
     const probe = (o, depth) => {
       if (!o || typeof o !== 'object' || seen.has(o) || depth > 2 || o.$$typeof) return null;
@@ -117,8 +130,8 @@ const HudBar = (() => {
       for (const k in o) { if (k === 'children' || k.startsWith('_')) continue; const v = o[k]; if (v && typeof v === 'object') { const hit = probe(v, depth + 1); if (hit) return hit; } }
       return null;
     };
-    let found = null;
-    BR.findProps((p) => { const u = probe(p, 0); if (u) { found = u; return true; } return false; }, 9000);
+    const found = BR.walkFibers((f) => probe(f.memoizedProps, 0), 9000);
+    usageVia = found ? 'props' : '';
     return found;
   }
   function readContext() {
@@ -135,7 +148,36 @@ const HudBar = (() => {
   };
 
   // ---------- Main Agent chip (uses the app's own agent selector state) ----------
-  const agentProps = () => BR.findProps((p) => typeof p.setSelectedAgentScriptItem === 'function' && Array.isArray(p.agentCustomizations), 9000);
+  // 2.38: one props object has the agent list, the selection and the setter.
+  // 2.39: props.agentScripts has the selection and the setter; the list comes from agentService.getAgentScripts().
+  let agentSvcRef = null;
+  const hasScripts = (o) => !!o && typeof o === 'object' && typeof o.getAgentScripts === 'function';
+  function agentService() {
+    const cached = agentSvcRef && agentSvcRef.deref();
+    if (cached) return cached;
+    const hit = BR.walkFibers((f) => { const p = f.memoizedProps; if (!p || typeof p !== 'object') return null; return hasScripts(p.agentService) ? p.agentService : hasScripts(p.value) ? p.value : null; }, 6000);
+    if (hit) agentSvcRef = new WeakRef(hit);
+    return hit;
+  }
+  function agentApi() {
+    const has = (o) => !!o && typeof o.setSelectedAgentScriptItem === 'function';
+    const p = BR.findProps((x) => has(x) || has(x.agentScripts), 9000);
+    if (!p) return null;
+    const a = has(p) ? p : p.agentScripts;
+    return {
+      selected: a.selectedAgentScriptItem || null,
+      set: (agent, path) => a.setSelectedAgentScriptItem(agent, path),
+      list: async () => {
+        if (Array.isArray(a.agentCustomizations)) return a.agentCustomizations;
+        const svc = agentService();
+        if (!svc) return [];
+        const dir = String(a.workspaceScriptsDir || ''), tail = /\/\.agents\/agents\/?$/;
+        const r = await svc.getAgentScripts(tail.test(dir) ? [dir.replace(tail, '')] : []);
+        const body = (r && r.response) || r || {};
+        return body.agentCustomizations || [];
+      },
+    };
+  }
   function robot() {
     const s = BR.svg('svg', { viewBox: '0 0 24 24', class: 'ic' });
     s.append(BR.svg('rect', { x: 5, y: 8, width: 14, height: 11, rx: 2, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }));
@@ -149,30 +191,36 @@ const HudBar = (() => {
     const pop = BR.el('div', { class: 'pop agent-pop', hidden: true });
     const wrap = BR.el('div', { class: 'agent-wrap' }, chip, pop);
     root.append(wrap);
-    const sync = () => { const p = agentProps(); name.textContent = (p && p.selectedAgentScriptItem && p.selectedAgentScriptItem.name) || 'Main Agent'; return p; };
+    const sync = () => { const api = agentApi(); name.textContent = (api && api.selected && api.selected.name) || 'Main Agent'; return api; };
     const close = () => { pop.hidden = true; chip.classList.remove('open'); };
+    let loadId = 0;
     chip.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!pop.hidden) return close();
-      const p = sync();
+      const api = sync();
       pop.replaceChildren();
-      const sel = p && p.selectedAgentScriptItem ? p.selectedAgentScriptItem.name : null;
+      const sel = api && api.selected ? api.selected.name : null;
       const opt = (title, sub, on, pick) => {
         const o = BR.el('div', { class: 'opt', role: 'menuitemradio', 'aria-checked': String(on), tabindex: '0' });
         o.append(BR.el('div', null, BR.el('b', { text: title }), sub ? BR.el('small', { text: sub }) : null), BR.el('span', { class: 'ck', text: on ? '\u2713' : '' }));
         o.addEventListener('click', () => { BR.safe(pick); close(); setTimeout(sync, 150); });
         pop.append(o);
       };
-      opt('Main Agent', 'The default agent', !sel, () => p.setSelectedAgentScriptItem(undefined));
-      for (const c of (p ? p.agentCustomizations : []).filter((c) => c.agent && !c.agent.disabled)) {
-        opt(c.agent.name, c.isGlobal ? 'Global agent' : 'Workspace agent', sel === c.agent.name, () => p.setSelectedAgentScriptItem(c.agent, c.path));
-      }
-      if (!p) pop.append(BR.el('div', { class: 'link', text: 'Agents are not available here' }));
+      opt('Main Agent', 'The default agent', !sel, () => api && api.set(undefined));
       pop.hidden = false; chip.classList.add('open');
+      if (!api) { pop.append(BR.el('div', { class: 'link', text: 'Agents are not available here' })); return; }
+      const ticket = ++loadId;
+      api.list().then((list) => {
+        if (ticket !== loadId || pop.hidden) return;
+        for (const c of list.filter((c) => c.agent && !c.agent.disabled && !c.agent.hidden)) {
+          const kind = c.isBuiltin ? 'Built-in agent' : c.isGlobal ? 'Global agent' : 'Workspace agent';
+          opt(c.agent.name, c.agent.description ? String(c.agent.description).slice(0, 70) : kind, sel === c.agent.name, () => api.set(c.agent, c.path));
+        }
+      }).catch((err) => BR.debug.errors.push('agents: ' + String(err).slice(0, 200)));
     });
     BR.listen(document, 'pointerdown', (e) => { if (!e.composedPath().includes(host)) close(); });
     sync();
-    return { host, sync, destroy() { BR.dropHost(host); } };
+    return { host, sync, isOpen: () => !pop.hidden, destroy() { BR.dropHost(host); } };
   }
 
   // ---------- HUD view ----------
@@ -199,7 +247,7 @@ const HudBar = (() => {
     }, true);
     BR.listen(document, 'pointerdown', (e) => { if (!e.composedPath().includes(host)) closeAll(); });
     BR.listen(document, 'keydown', (e) => { if (e.key === 'Escape') closeAll(); });
-    return { host, gauge, meter, ctxItem, limItem, destroy() { meter.destroy(); BR.dropHost(host); } };
+    return { host, gauge, meter, ctxItem, limItem, isOpen: () => !ctxCard.hidden || !limCard.hidden, destroy() { meter.destroy(); BR.dropHost(host); } };
   }
 
   function quotaGroups() {
@@ -228,7 +276,7 @@ const HudBar = (() => {
     inflight = true;
     try {
       BR.debug.quotaFetches++;
-      const resp = await ls.retrieveUserQuotaSummary({});
+      const resp = await quotaCall(ls);
       if (!BR.alive) return;
       data = { groups: normalize(resp), at: Date.now() };
       paint();
@@ -292,6 +340,8 @@ const HudBar = (() => {
         onDrop: () => { catOff = BR.clamp(catOff, 0, maxOff()); localStorage.setItem(CAT_KEY, String(Math.round(catOff))); },
         onWalk: (dist, speed) => {
           if (!mountedFooter) return null;
+          // A walk already in flight: commit where the cat really is before starting the next one.
+          if (host.style.transform) { const r = host.getBoundingClientRect(), b = box(); catOff = BR.clamp(b.right - 64 - r.left, 0, maxOff()); settle(); }
           const next = BR.clamp(catOff - dist, 0, Math.max(walkMax(), catOff));
           const dx = catOff - next;
           if (Math.abs(dx) < 16) return null;
@@ -315,6 +365,7 @@ const HudBar = (() => {
       const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) soot.react('send'); else soot.react('typing'); };
       if (input) input.addEventListener('keydown', onKey);
       BR.debug.soot = soot;
+      BR.debug.catGeo = () => ({ off: Math.round(catOff), walkMax: Math.round(walkMax()), maxOff: Math.round(maxOff()), chipEdge: Math.round(chipEdge()), boxRight: Math.round(box().right), left: Math.round(host.getBoundingClientRect().left) });
       cat = { host, soot, setLow: (on) => soot.setLow(on), react: (t, d) => soot.react(t, d), destroy() { if (input) input.removeEventListener('keydown', onKey); soot.destroy(); BR.dropHost(host); } };
     }
     placeCat();
@@ -370,6 +421,16 @@ const HudBar = (() => {
   BR.listen(window, 'focus', () => refresh(false));
   BR.listen(window, 'resize', placeCat);
   BR.on((type, d) => { if (cat) cat.react(type, d); });
+  // The cat floats above the composer, so it would cover our own menus (and swallow clicks on them).
+  // While the agent menu or a HUD card is open, fade it and let clicks pass through.
+  const dimCat = () => setTimeout(() => {
+    if (!cat) return;
+    const open = !!((agent && agent.isOpen()) || (view && view.isOpen()));
+    if (open) cat.host.setAttribute('data-dim', ''); else cat.host.removeAttribute('data-dim');
+  }, 0);
+  BR.listen(document, 'click', dimCat, true);
+  BR.listen(document, 'pointerdown', dimCat, true);
+  BR.listen(document, 'keydown', (e) => { if (e.key === 'Escape') dimCat(); }, true);
   BR.onSetting((k, v) => { if (k === 'cat' && mountedFooter) ensureCat(mountedFooter); if (k === 'catColor' && cat) cat.soot.setCoat(v); });
   BR.onCleanup(teardown);
 
