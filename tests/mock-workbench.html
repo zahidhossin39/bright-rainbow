@@ -129,8 +129,16 @@
       setSelectedAgentScriptItem(agent, path) { __mock.agentPicks.push(agent ? agent.name + '@' + path : 'main'); scripts.selectedAgentScriptItem = agent; } };
     const agentService = { getAgentScripts: async (uris) => { __mock.agentUris = uris; return { agentScripts: [], agentCustomizations: [...agentProps.agentCustomizations, { path: 'file:///b/ghost.md', isBuiltin: true, agent: { name: 'ghost', hidden: true } }] }; } };
     const hook = (v, next) => ({ memoizedState: v, next: next || null });
-    const convo239 = { memoizedProps: {}, memoizedState: hook(0, hook(null, hook({ trueState: { state: { agentState: { contextWindowUsage: __mock.usage } } } }))) };
-    fiberRoot = { memoizedProps: {}, child: { memoizedProps: { services: { core: { cloudCodeService: svc } }, agentService }, sibling: { memoizedProps: { agentScripts: scripts }, sibling: convo239 } } };
+    // Two open conversations: the plugin must read the one in the URL, and name the model it actually ran on.
+    history.replaceState(null, '', '/c/8c40ffbb-08e9-44a3-99da-ead69fc884a1');
+    const other = { conversationId: 'aaaaaaaa-0000-0000-0000-000000000000', contextWindowUsage: { estimatedTokensUsed: 5000, maxContextTokens: 200000, tokenGroups: [] } };
+    const usage239 = { ...__mock.usage, maxContextTokens: 512000, tokenGroups: [...__mock.usage.tokenGroups, { type: 11, name: 'BROWSER_SNAPSHOTS', numTokens: 6000 }] };
+    usage239.estimatedTokensUsed += 6000;
+    const mine = { conversationId: '8c40ffbb-08e9-44a3-99da-ead69fc884a1', contextWindowUsage: usage239, executorMetadata: { cascadeConfig: { plannerConfig: { modelName: 'gemini-4-neon-high' }, checkpointConfig: { maxTokenLimit: 512000 } } } };
+    const convoOther = { memoizedProps: {}, memoizedState: hook(0, hook(null, hook({ trueState: { state: { agentState: other } } }))) };
+    const convo239 = { memoizedProps: {}, memoizedState: hook(0, hook(null, hook({ trueState: { state: { agentState: mine } } }))) };
+    convoOther.sibling = convo239;
+    fiberRoot = { memoizedProps: {}, child: { memoizedProps: { services: { core: { cloudCodeService: svc } }, agentService }, sibling: { memoizedProps: { agentScripts: scripts }, sibling: convoOther } } };
   }
   document.getElementById('root').__reactContainer$mock = { stateNode: { current: fiberRoot } };
 </script>

@@ -118,7 +118,7 @@ try {
   await click(g.cx, g.cy);
   await sleep(200);
   const ctxText = await ev(`${HUD}.querySelector('.ctx-card').textContent`);
-  check('context card shows real breakdown', /System/.test(ctxText) && /Tools/.test(ctxText) && /Conversation/.test(ctxText) && /1,000,000 tokens/.test(ctxText), ctxText.slice(0, 160));
+  check('context card shows real breakdown', /System/.test(ctxText) && /Tools/.test(ctxText) && /Conversation/.test(ctxText) && /1M is the limit Antigravity uses/.test(ctxText), ctxText.slice(0, 160));
   await shot('context-card');
   await ev(`__mock.usage.maxContextTokens = 512000`);
   check('gauge follows a different model window (512K)', await waitFor(`/\\/ 512K/.test(${HUD}.querySelector('.ctx-gauge').textContent)`, 6000));
@@ -325,7 +325,16 @@ try {
   await page.send('Page.reload');
   await waitFor('!!window.__brightRainbow && !window.__brBefore239');
   check('2.39: limits load from the cloud-code service', await waitFor(`(() => { const h = document.querySelector('[data-bright-rainbow="hud"]'); return !!h && h.shadowRoot.querySelectorAll('.cell-pill').length === 2 && __mock.quotaCalls > 0; })()`, 6000));
-  check('2.39: context gauge reads the conversation hook state', await waitFor(`(() => { const h = document.querySelector('[data-bright-rainbow="hud"]'); const g = h && h.shadowRoot.querySelector('.ctx-gauge'); return !!g && /184K/.test(g.textContent) && /1M/.test(g.textContent); })()`, 8000), await ev(`JSON.stringify(__brightRainbow.state().hud.context)`));
+  check('2.39: gauge reads the conversation in the URL, not another open one', await waitFor(`(() => { const h = document.querySelector('[data-bright-rainbow="hud"]'); const g = h && h.shadowRoot.querySelector('.ctx-gauge'); return !!g && /190K/.test(g.textContent) && /512K/.test(g.textContent); })()`, 8000), await ev(`JSON.stringify(__brightRainbow.state().hud.context)`));
+  {
+    const c = await ev(`__brightRainbow.state().hud.context`);
+    check('2.39: names the model the conversation ran on, and new token types by their own name', c.model === 'Gemini 4 Neon High' && c.parts.map((p) => p.label).join(',') === 'System,Tools,Skills & agents,Conversation,Browser Snapshots', JSON.stringify(c));
+    const g = await rectOf(`${HUD}.querySelector('.ctx-gauge')`);
+    await click(g.cx, g.cy); await sleep(400);
+    const card = await ev(`${HUD}.querySelector('.ctx-card').textContent`);
+    check('2.39: context card explains the limit is Antigravity\'s working limit', /Gemini 4 Neon High/.test(card) && /limit Antigravity uses for this conversation/.test(card) && !/model's own config/.test(card), card.slice(0, 300));
+    await ev(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await mouse('mousePressed', 5, 5); await mouse('mouseReleased', 5, 5); await sleep(200);
+  }
   {
     const chip = await rectOf(`${AGENT}.querySelector('.agent-chip')`);
     await click(chip.cx, chip.cy); await sleep(300);

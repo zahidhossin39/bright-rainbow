@@ -100,34 +100,49 @@ const HudBar = (() => {
   // ---------- Context window (Antigravity's own numbers, never guessed) ----------
   // Conversation objects carry contextWindowUsage = { estimatedTokensUsed, maxContextTokens, tokenGroups[] }.
   // TokenType: 1 system prompt, 2 tools, 3 rules, 4 MCP tools, 5 skills, 6 subagents, 7 chat, 8 workflows, 9 plugins, 10 flows.
-  const GROUPS = [
-    { label: 'System', types: [1, 3] },
-    { label: 'Tools', types: [2, 4, 9] },
-    { label: 'Skills & agents', types: [5, 6, 8, 10] },
-    { label: 'Conversation', types: [7] },
-  ];
-  const usageIn = (o) => {
+  // Antigravity sends every token group with its own name ("System Prompt", "Mcp Tools", ...).
+  // Known types fold into four readable buckets; any type Antigravity adds later is shown under
+  // its own name, so nothing here needs updating when the app grows new kinds of context.
+  const BUCKETS = { 1: 'System', 3: 'System', 2: 'Tools', 4: 'Tools', 9: 'Tools', 5: 'Skills & agents', 6: 'Skills & agents', 8: 'Skills & agents', 10: 'Skills & agents', 7: 'Conversation' };
+  const ORDER = ['System', 'Tools', 'Skills & agents', 'Conversation'];
+  const titleCase = (x) => String(x || '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  // "gemini-4-neon-high" -> "Gemini 4 Neon High"
+  const prettyModel = (id) => titleCase(id).replace(/\bGpt\b/g, 'GPT').replace(/\bXhigh\b/g, 'XHigh');
+
+  // The agent state of a conversation: { conversationId, contextWindowUsage, executorMetadata, ... }.
+  const agentStateIn = (o) => {
     if (!o || typeof o !== 'object') return null;
-    const a = (o.trueState && o.trueState.state) || o.state || o;
-    const u = (a.agentState && a.agentState.contextWindowUsage) || a.contextWindowUsage || o.contextWindowUsage;
-    return u && Number(u.maxContextTokens) > 0 ? u : null;
+    const st = (o.trueState && o.trueState.state) || o.state || o;
+    if (st.agentState && st.agentState.contextWindowUsage) return st.agentState;
+    if (st.contextWindowUsage) return st;
+    return null;
   };
+  const usageOk = (u) => !!u && Number(u.maxContextTokens) > 0;
   let usageVia = '', deepAt = 0;
-  function findUsage() {
-    // Fast path (2.39): the open conversation's agent state is held in a hook.
-    const hook = BR.walkFibers((f) => { for (const s of BR.hookStates(f)) { const u = usageIn(s); if (u) return u; } return null; }, 9000);
-    if (hook) { usageVia = 'hook'; return hook; }
-    // Slow path (2.38, unknown shapes): look two levels into every props object. Throttled unless
-    // it is what worked last time, because it touches far more objects.
+  function findAgentState() {
+    // 2.39: the agent state of each open conversation sits in a hook. Prefer the one shown in the URL.
+    const want = (location.pathname.match(/\/c\/([0-9a-f-]{8,})/i) || [])[1];
+    let first = null;
+    const hit = BR.walkFibers((f) => {
+      for (const s of BR.hookStates(f)) {
+        const a = agentStateIn(s);
+        if (!a || !usageOk(a.contextWindowUsage)) continue;
+        if (!want || a.conversationId === want) return a;
+        if (!first) first = a;
+      }
+      return null;
+    }, 12000);
+    if (hit || first) { usageVia = 'hook'; return hit || first; }
+    // 2.38 and unknown shapes: look two levels into every props object. Throttled unless it is what
+    // worked last time, because it touches far more objects.
     if (usageVia !== 'props' && Date.now() - deepAt < 12000) return null;
     deepAt = Date.now();
     const seen = new WeakSet();
     const probe = (o, depth) => {
       if (!o || typeof o !== 'object' || seen.has(o) || depth > 2 || o.$$typeof) return null;
       seen.add(o);
-      const u = o.contextWindowUsage;
-      if (u && Number(u.maxContextTokens) > 0) return u;
-      for (const k in o) { if (k === 'children' || k.startsWith('_')) continue; const v = o[k]; if (v && typeof v === 'object') { const hit = probe(v, depth + 1); if (hit) return hit; } }
+      if (usageOk(o.contextWindowUsage)) return o;
+      for (const k in o) { if (k === 'children' || k.startsWith('_')) continue; const v = o[k]; if (v && typeof v === 'object') { const h = probe(v, depth + 1); if (h) return h; } }
       return null;
     };
     const found = BR.walkFibers((f) => probe(f.memoizedProps, 0), 9000);
@@ -135,12 +150,29 @@ const HudBar = (() => {
     return found;
   }
   function readContext() {
-    const u = findUsage();
-    if (!u) return null;
+    const a = findAgentState();
+    const u = a && a.contextWindowUsage;
+    if (!usageOk(u)) return null;
     const used = Number(u.estimatedTokensUsed) || 0, max = Number(u.maxContextTokens) || 0;
     if (used <= 0 || max <= 0) return null;
-    const parts = GROUPS.map((g) => ({ label: g.label, tokens: (u.tokenGroups || []).filter((t) => g.types.includes(Number(t.type))).reduce((s, t) => s + (Number(t.numTokens) || 0), 0) })).filter((p) => p.tokens > 0);
-    return { used, max, parts };
+    const sums = new Map();
+    for (const t of u.tokenGroups || []) {
+      const n = Number(t.numTokens) || 0;
+      if (n <= 0) continue;
+      const label = BUCKETS[Number(t.type)] || titleCase(t.name) || 'Other';
+      sums.set(label, (sums.get(label) || 0) + n);
+    }
+    const parts = [...sums].map(([label, tokens]) => ({ label, tokens }))
+      .sort((x, y) => ((ORDER.indexOf(x.label) + 1) || 99) - ((ORDER.indexOf(y.label) + 1) || 99));
+    // Which model actually produced this usage, read from the conversation's own agent config
+    // (the composer may already be set to a different model for the next message).
+    const cfg = a.executorMetadata && a.executorMetadata.cascadeConfig;
+    const plan = cfg && cfg.plannerConfig;
+    const model = plan && plan.modelName ? prettyModel(plan.modelName) : modelName();
+    // Antigravity's own indicator says when the conversation was compacted since the last answer.
+    const native = document.querySelector('[data-testid="context-usage-indicator"]');
+    const compacted = !!(native && /compacted/i.test(native.getAttribute('aria-label') || ''));
+    return { used, max, parts, model, compacted, conversationId: a.conversationId || null };
   }
   const modelName = () => {
     const t = document.querySelector(TRIGGER);
@@ -265,7 +297,7 @@ const HudBar = (() => {
       if (cat) { const g = act; cat.setLow(!!((g['5h'] && g['5h'].frac != null && g['5h'].frac < 0.15) || (g.weekly && g.weekly.frac != null && g.weekly.frac < 0.15) || (ctx && ctx.used / ctx.max > 0.9))); }
     }
     BR.show(view.ctxItem, !!ctx);
-    if (ctx) view.gauge.set(ctx.used, ctx.max, modelName(), ctx.parts);
+    if (ctx) view.gauge.set(ctx.used, ctx.max, ctx.model, ctx.parts, { compacted: ctx.compacted });
   }
 
   async function refresh(force) {
@@ -290,7 +322,7 @@ const HudBar = (() => {
   function refreshContext() {
     if (document.hidden || !view) return;
     const next = readContext();
-    const same = next && ctx && next.used === ctx.used && next.max === ctx.max;
+    const same = next && ctx && next.used === ctx.used && next.max === ctx.max && next.model === ctx.model && next.compacted === ctx.compacted && next.parts.length === ctx.parts.length;
     if (same || (!next && !ctx)) return;
     ctx = next;
     paint();

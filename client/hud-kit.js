@@ -57,10 +57,12 @@ const HudKit = (() => {
       chipHost.replaceWith(this.btn);
       this.btn.addEventListener('click', (e) => { e.stopPropagation(); this.toggle(); });
     }
-    // `limit` must be the model's real window (from its config); `parts` is the optional breakdown.
-    set(used, limit, model, parts) {
+    // `limit` is Antigravity's working limit for this conversation (contextWindowUsage.maxContextTokens);
+    // `parts` is the optional breakdown; `info.compacted` mirrors Antigravity's own indicator.
+    set(used, limit, model, parts, info) {
+      this.info = info || {};
       const limitChanged = this.limit && limit !== this.limit;
-      const wasHot = this.used / (this.limit || 1) > 0.85;
+      const wasHot = this.used / (this.limit || 1) >= 0.8;
       this.used = used; this.limit = limit; this.model = model; this.parts = parts || null;
       const f = clamp(used / limit, 0, 1), col = ctxColor(f);
       this.arc.style.stroke = col;
@@ -68,8 +70,8 @@ const HudKit = (() => {
       tween(this, 'shown', used, 600, (v) => { this.num.textContent = fmtTok(v); });
       this.of.textContent = '/ ' + fmtTok(limit);
       if (limitChanged) restartClass(this.of, 'bump');
-      if (f > 0.85 && !wasHot) restartClass(this.btn, 'hot');
-      this.btn.title = `Context window: ${fmtFull(used)} of ${fmtFull(limit)} tokens (${Math.round(f * 100)}%)`;
+      if (f >= 0.8 && !wasHot) restartClass(this.btn, 'hot');
+      this.btn.title = `Context window: ${fmtFull(used)} of ${fmtFull(limit)} tokens (${Math.round(f * 100)}%)` + (this.info.compacted ? ', compacted since the last response' : '');
       if (!this.card.hidden) this.render(false);
     }
     toggle(force) {
@@ -121,7 +123,7 @@ const HudKit = (() => {
       this.sub.textContent = `${fmtTok(this.used)} of ${fmtTok(this.limit)} tokens`;
       // breakdown bar: widths are shares of the WHOLE window, so free space stays visible
       const parts = this.parts || [];
-      const colors = ['#8b8bf5', '#5fb3f5', '#5fd4c4', '#f0c674'];
+      const colors = ['#8b8bf5', '#5fb3f5', '#5fd4c4', '#f0c674', '#c792ea', '#ff9e7a', '#9fd7ff'];
       this.stack.replaceChildren(); this.legend.replaceChildren();
       parts.forEach((p, i) => {
         const seg = el('i'); seg.style.background = colors[i % colors.length];
@@ -132,8 +134,9 @@ const HudKit = (() => {
         this.legend.append(row);
       });
       const free = Math.max(0, this.limit - this.used);
-      this.foot.className = 'card-foot' + (f > 0.85 ? ' warn' : '');
-      this.foot.textContent = (f > 0.85 ? 'Close to the limit. ' : '') + `${fmtTok(free)} free. Window size comes from the model's own config: ${fmtFull(this.limit)} tokens.`;
+      this.foot.className = 'card-foot' + (f >= 0.8 ? ' warn' : '');
+      this.foot.textContent = (this.info.compacted ? 'Compacted since the last response. ' : f >= 0.8 ? 'Close to the limit. ' : '')
+        + `${fmtTok(free)} free. ${fmtTok(this.limit)} is the limit Antigravity uses for this conversation: when it fills, older steps are summarised to make room. The model itself may accept more.`;
     }
   }
 
