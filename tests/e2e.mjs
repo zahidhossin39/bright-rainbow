@@ -41,7 +41,8 @@ const devtools = readDevToolsPort(portFile);
 if (!devtools) throw new Error('browser did not open a DevTools port');
 
 // 3. Start the real daemon pointed at that port file.
-const daemon = spawn(process.execPath, [path.join(HERE, '..', 'daemon', 'main.mjs')], { env: { ...process.env, BR_DEVTOOLS_FILE: portFile, BR_NO_RELAUNCH_PROMPT: "1", BR_NO_SHORTCUT_FIX: "1" }, stdio: ['ignore', 'ignore', 'pipe'] });
+const stateFile = path.join(profile, 'ui-state.json');
+const daemon = spawn(process.execPath, [path.join(HERE, '..', 'daemon', 'main.mjs')], { env: { ...process.env, BR_STATE_FILE: stateFile, BR_DEVTOOLS_FILE: portFile, BR_NO_RELAUNCH_PROMPT: "1", BR_NO_SHORTCUT_FIX: "1" }, stdio: ['ignore', 'ignore', 'pipe'] });
 let daemonLog = '';
 daemon.stderr.on('data', (d) => { daemonLog += d; });
 
@@ -236,10 +237,10 @@ try {
   check('gear opens settings (Sound, Calm, Cat, Aim)', /Sound.*Calm.*Koi.*Cat.*Off.*Black.*White.*Aim/.test(await ev(`${EFFORT}.querySelector('.gear-pop').textContent`)));
   const calmRow = await rectOf(`${EFFORT}.querySelectorAll('.gset')[1]`);
   await click(calmRow.cx, calmRow.cy);
-  check('calm mode toggles and is saved', (await ev('__brightRainbow.settings.calm')) === true && (await ev(`JSON.parse(localStorage.getItem('bright-rainbow:settings')).calm`)) === true);
+  check('calm mode toggles and is saved', (await ev('__brightRainbow.settings.calm')) === true && (await ev(`__brightRainbow.saved.settings.calm`)) === true);
   const catBtn = (v) => rectOf(`${EFFORT}.querySelector('.gear-pop .seg[aria-label="Cat"] [data-v="${v}"]')`);
   let b = await catBtn('white'); await click(b.cx, b.cy); await sleep(100);
-  check('White coat applies to the cat and is saved', (await ev(`document.querySelector('[data-bright-rainbow="cat"]').shadowRoot.querySelector('.cat').classList.contains('white')`)) && (await ev(`JSON.parse(localStorage.getItem('bright-rainbow:settings')).catColor`)) === 'white');
+  check('White coat applies to the cat and is saved', (await ev(`document.querySelector('[data-bright-rainbow="cat"]').shadowRoot.querySelector('.cat').classList.contains('white')`)) && (await ev(`__brightRainbow.saved.settings.catColor`)) === 'white');
   await shot('cat-white');
   b = await catBtn('off'); await click(b.cx, b.cy); await sleep(100);
   check('turning the cat off removes it', (await ev(`document.querySelectorAll('[data-bright-rainbow="cat"]').length`)) === 0);
@@ -319,6 +320,21 @@ try {
   check('no duplicate hosts after reload', await waitFor(`document.querySelectorAll('[data-bright-rainbow="hud"]').length === 1 && document.querySelectorAll('[data-bright-rainbow="cat"]').length === 1`, 4000));
 
   check('zero page errors', errors.length === 0 && (await ev('__brightRainbow.debug.errors.length')) === 0, errors.concat(await ev('__brightRainbow.debug.errors')).join(' | '));
+
+  // ---- Settings survive a restart ----
+  // A real restart gives the page a new origin (new port) with empty localStorage, so the only thing that
+  // can carry settings over is the daemon's state file. Simulate exactly that: wipe storage, reload.
+  await ev(`__brightRainbow.setSetting('koi', false); __brightRainbow.setSetting('sound', false); __brightRainbow.setSetting('catColor', 'white'); 1`);
+  await sleep(800);
+  const onDisk = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  check('settings are written to the state file', onDisk.settings && onDisk.settings.koi === false && onDisk.settings.sound === false && onDisk.settings.catColor === 'white', JSON.stringify(onDisk));
+  await ev(`localStorage.clear(); window.__brBeforeRestart = true`);
+  await page.send('Page.reload');
+  await waitFor('!!window.__brightRainbow && !window.__brBeforeRestart');
+  const back = await ev(`({ koi: __brightRainbow.settings.koi, sound: __brightRainbow.settings.sound, coat: __brightRainbow.settings.catColor, canvas: !!document.querySelector('[data-bright-rainbow="koi"]') })`);
+  check('settings come back after a restart (storage wiped)', back.koi === false && back.sound === false && back.coat === 'white' && back.canvas === false, JSON.stringify(back));
+  await ev(`__brightRainbow.setSetting('koi', true); __brightRainbow.setSetting('sound', true); __brightRainbow.setSetting('catColor', 'black'); 1`);
+  await sleep(600);
 
   // ---- Antigravity 2.39 shapes: same features, data found in the new places ----
   await ev(`sessionStorage.setItem('shape', '239'); window.__brBefore239 = true`);

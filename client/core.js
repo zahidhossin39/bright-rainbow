@@ -146,17 +146,50 @@ BR.hookStates = (fiber) => {
   };
 }
 
-// User-facing settings (the gear in the effort card). Saved per machine in localStorage.
+// Persistent state. localStorage alone can't hold it: Antigravity's page origin includes a port
+// that changes every launch, so storage starts empty each time. The daemon passes the saved file in
+// as window.__brightRainbowSaved and writes it back when we call window.__brightRainbowSave.
+// localStorage stays as a same-launch fallback (and for running without the daemon).
 {
-  const KEY = 'bright-rainbow:settings';
+  const LS = 'bright-rainbow:state';
+  let saved = window.__brightRainbowSaved;
+  if (!saved || typeof saved !== 'object' || !Object.keys(saved).length) {
+    try { saved = JSON.parse(localStorage.getItem(LS) || 'null'); } catch { saved = null; }
+  }
+  if (!saved || typeof saved !== 'object') {
+    // One-time migration from the old per-key storage.
+    saved = {};
+    try {
+      const s = JSON.parse(localStorage.getItem('bright-rainbow:settings') || 'null');
+      if (s && typeof s === 'object') saved.settings = s;
+      const c = localStorage.getItem('bright-rainbow:cat-right');
+      if (c !== null && Number.isFinite(Number(c))) saved.cat = { mode: 'composer', off: Number(c) };
+    } catch {}
+  }
+  BR.saved = saved;
+  let timer = 0;
+  const flush = () => {
+    clearTimeout(timer); timer = 0;
+    const json = JSON.stringify(BR.saved);
+    try { localStorage.setItem(LS, json); } catch {}
+    try { if (typeof window.__brightRainbowSave === 'function') window.__brightRainbowSave(json); } catch {}
+    BR.debug.saves = (BR.debug.saves || 0) + 1;
+  };
+  BR.persist = (key, value) => { BR.saved[key] = value; clearTimeout(timer); timer = setTimeout(flush, 250); };
+  BR.onCleanup(() => { if (timer) flush(); });
+}
+
+// User-facing settings (the gear in the effort card).
+{
+  const SAVED_KEYS = ['sound', 'calm', 'cat', 'catColor', 'koi', 'guide'];
   const defaults = { sound: true, calm: false, cat: true, catColor: 'black', koi: true, guide: 'short', shake: true, slowmo: true, hitStop: true, gravity: 1 };
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
-  BR.settings = Object.assign({}, defaults, saved);
+  const fromDisk = BR.saved.settings && typeof BR.saved.settings === 'object' ? BR.saved.settings : {};
+  BR.settings = Object.assign({}, defaults);
+  for (const k of SAVED_KEYS) if (k in fromDisk && typeof fromDisk[k] === typeof defaults[k]) BR.settings[k] = fromDisk[k];
   const listeners = new Set();
   BR.setSetting = (k, v) => {
     BR.settings[k] = v;
-    try { localStorage.setItem(KEY, JSON.stringify({ sound: BR.settings.sound, calm: BR.settings.calm, cat: BR.settings.cat, catColor: BR.settings.catColor, koi: BR.settings.koi, guide: BR.settings.guide })); } catch {}
+    BR.persist('settings', Object.fromEntries(SAVED_KEYS.map((x) => [x, BR.settings[x]])));
     for (const fn of listeners) BR.safe(fn, k, v);
   };
   BR.onSetting = (fn) => { listeners.add(fn); BR.onCleanup(() => listeners.delete(fn)); };

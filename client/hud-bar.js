@@ -329,9 +329,7 @@ const HudBar = (() => {
   }
 
   // ---------- Soot (fixed-position host that sits on the composer's top edge) ----------
-  const CAT_KEY = 'bright-rainbow:cat-right';
-  let catOff = Number(localStorage.getItem(CAT_KEY));
-  if (!Number.isFinite(catOff) || localStorage.getItem(CAT_KEY) === null) catOff = 96;
+  let catOff = BR.saved.cat && Number.isFinite(Number(BR.saved.cat.off)) ? Number(BR.saved.cat.off) : 96;
   const composerBox = (footer) => (footer.parentElement && footer.parentElement.closest('form')) || footer.parentElement || footer;
   function placeCat() {
     if (!cat || !mountedFooter) return;
@@ -369,7 +367,7 @@ const HudBar = (() => {
         sfx: { purr: () => BR.debug.game && BR.debug.game.sfx.purr() },
         onDragStart: () => { if (host.style.transform) { const r = host.getBoundingClientRect(), b = box(); catOff = BR.clamp(b.right - 64 - r.left, 0, maxOff()); settle(); } start = catOff; },
         onDrag: (dx) => { catOff = start - dx; placeCat(); },
-        onDrop: () => { catOff = BR.clamp(catOff, 0, maxOff()); localStorage.setItem(CAT_KEY, String(Math.round(catOff))); },
+        onDrop: () => { catOff = BR.clamp(catOff, 0, maxOff()); BR.persist('cat', { mode: 'composer', off: Math.round(catOff) }); },
         onWalk: (dist, speed) => {
           if (!mountedFooter) return null;
           // A walk already in flight: commit where the cat really is before starting the next one.
@@ -389,7 +387,7 @@ const HudBar = (() => {
           const r = host.getBoundingClientRect(), b = box();
           catOff = BR.clamp(b.right - 64 - r.left, 0, maxOff());
           settle();
-          localStorage.setItem(CAT_KEY, String(Math.round(catOff)));
+          BR.persist('cat', { mode: 'composer', off: Math.round(catOff) });
         },
       });
       const input = composerBox(footer).querySelector('[contenteditable="true"], textarea');

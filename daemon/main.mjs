@@ -12,6 +12,9 @@
 import fs from 'node:fs';
 import { Cdp, readDevToolsPort, devToolsPortFile, isWorkbenchTarget } from './cdp.mjs';
 import { buildPayload, CLIENT_DIR, REMOVE_SCRIPT, STATE_SCRIPT } from './payload.mjs';
+import { readState, writeState } from './state.mjs';
+
+const SAVE_BINDING = '__brightRainbowSave';
 
 const args = new Set(process.argv.slice(2));
 const log = (...m) => console.error(new Date().toISOString().slice(11, 19), '[bright-rainbow]', ...m);
@@ -32,6 +35,11 @@ class Injector {
     cdp.on('Target.targetInfoChanged', ({ targetInfo }) => this.consider(targetInfo));
     cdp.on('Target.targetDestroyed', ({ targetId }) => this.forget(targetId));
     cdp.on('Target.detachedFromTarget', ({ targetId, sessionId }) => this.forget(targetId || this.sessions.get(sessionId)));
+    // The page saves its settings through a binding; we write them to disk (see state.mjs).
+    cdp.on('Runtime.bindingCalled', ({ name, payload }, sessionId) => {
+      if (name !== SAVE_BINDING || !this.sessions.has(sessionId)) return;
+      try { if (!writeState(payload)) log('state save rejected'); } catch (err) { log('state save failed:', err.message); }
+    });
     // A fresh default context in the main frame = first load or reload: inject.
     cdp.on('Runtime.executionContextCreated', ({ context }, sessionId) => {
       const targetId = this.sessions.get(sessionId);
@@ -53,6 +61,7 @@ class Injector {
       const { sessionId } = await this.cdp.send('Target.attachToTarget', { targetId: info.targetId, flatten: true });
       this.targets.set(info.targetId, sessionId);
       this.sessions.set(sessionId, info.targetId);
+      if (this.autoInject) await this.cdp.send('Runtime.addBinding', { name: SAVE_BINDING }, sessionId);
       await this.cdp.send('Runtime.enable', {}, sessionId); // replays existing contexts -> inject
       log('attached', info.title);
     } catch (err) {
@@ -78,7 +87,9 @@ class Injector {
   async inject(sessionId, contextId) {
     for (let attempt = 0; attempt < 20; attempt++) {
       try {
-        const out = await this.evaluate(sessionId, this.payload.code, contextId);
+        // Saved settings ride along with every injection, read fresh so a reload sees the latest.
+        const code = `(window.__brightRainbowSaved = ${JSON.stringify(readState())}), ${this.payload.code}`;
+        const out = await this.evaluate(sessionId, code, contextId);
         if (out !== 'no-body') { log(out); return out; }
       } catch (err) {
         if (/context|Cannot find/i.test(err.message)) return null; // context replaced; a new event will follow
