@@ -6,7 +6,7 @@
 <style>
   body { margin: 0; background: #0b0b0e; color: #ddd; font: 13px system-ui; height: 100vh; display: flex; flex-direction: column; justify-content: flex-end; }
   body.light { background: #fafafa; color: #222; }
-  #composer { margin: 0 auto 12px; width: min(720px, calc(100vw - 16px)); border: 1px solid #333; border-radius: 14px; padding: 8px; box-sizing: border-box; }
+  #composer { margin: 0 auto 12px; width: min(960px, calc(100vw - 16px)); border: 1px solid #333; border-radius: 14px; padding: 8px; box-sizing: border-box; }
   .agy-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
   .left { display: flex; flex: 1; min-width: 0; align-items: center; gap: 4px; }
   .right { display: flex; flex: none; align-items: center; gap: 4px; }
@@ -30,7 +30,7 @@
     <div class="card">
       <div contenteditable="true" id="prompt" style="min-height:40px;outline:none">Ask anything</div>
       <div class="agy-composer-footer">
-        <div class="left"><button class="m">+</button><div class="wrap"><button class="m" type="button" data-testid="model-selector-trigger" aria-haspopup="menu" aria-expanded="false" data-model-label="Gemini 4 Hydrogen Medium">Gemini 4 Hydrogen Medium</button></div></div>
+        <div class="left"><button class="m">+</button><div class="wrap" style="display:flex;min-width:0"><button class="m" type="button" data-testid="model-selector-trigger" aria-haspopup="menu" aria-expanded="false" data-model-label="Gemini 4 Hydrogen Medium" style="display:flex;min-width:0"><span class="mlabel" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Gemini 4 Hydrogen Medium</span></button></div></div>
         <div class="right"><button class="m">Turbo</button><button class="m">Send</button></div>
       </div>
     </div>
@@ -50,7 +50,7 @@
     props.selectedModel = opt;
     __mock.commits.push(opt.label);
     const l = opt.label.replace(/[()]/g, '');
-    trig.dataset.modelLabel = l; trig.textContent = l;
+    trig.dataset.modelLabel = l; trig.querySelector('.mlabel').textContent = l;
   };
   const setIsOpen = (v) => { v ? openPanel() : closePanel(); };
   props.setSelectedModel = (opt) => { rawSet(opt); __mock.closes++; setIsOpen(false); }; // closing wrapper (inner)

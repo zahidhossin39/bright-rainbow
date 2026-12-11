@@ -28,6 +28,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* ---------- HUD: context gauge + limit cells ---------- */
 .hud { display: flex; align-items: center; gap: 6px; }
 .hud-item { position: relative; }
+:host([data-compact]) .ctx-gauge .of { display: none; }
+:host([data-compact]) .ctx-gauge { padding-right: 8px; }
+:host([data-compact]) .hud { gap: 4px; }
 .ctx-gauge { display: flex; align-items: center; gap: 7px; white-space: nowrap; padding: 4px 10px 4px 6px; border: 1px solid var(--line-2); border-radius: 999px; background: #111113; font-size: 12.5px; font-variant-numeric: tabular-nums; color: #dedee2; transition: border-color .2s, box-shadow .3s; }
 .ctx-gauge:hover { border-color: #46464b; }
 .ctx-gauge svg { width: 18px; height: 18px; }

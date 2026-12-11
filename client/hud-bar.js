@@ -356,6 +356,7 @@ const HudBar = (() => {
     }
     BR.show(view.ctxItem, !!ctx);
     if (ctx) view.gauge.set(ctx.used, ctx.max, ctx.model, ctx.parts, ctx);
+    requestAnimationFrame(fit); // new numbers can change the HUD's width
   }
 
   async function refresh(force) {
@@ -481,11 +482,76 @@ const HudBar = (() => {
     return n.parentElement === footer ? n : null;
   }
 
+  // ---------- Fit: the model selector must never be squeezed out ----------
+  // Antigravity's selector group is flex:1 / min-width:0, so anything rigid beside it eats its
+  // width. As the composer narrows we step through levels, each freeing more room:
+  //   0 everything in the footer, 1 agent chip moves to a strip above the composer,
+  //   2 the HUD goes compact, 3 the HUD moves up to the strip too.
+  // Going back down waits until the footer has the room the step took (measured on the way up).
+  let strip = null, level = 0, fitting = false;
+  const cost = [0, 0, 0, 0];
+  const owned = (n) => !!n && (mountedFooter && mountedFooter.contains(n) || (strip && strip.contains(n)));
+  function stripHost(footer) {
+    if (strip && strip.isConnected) return strip;
+    const comp = footer.closest('.surface-composer') || composerBox(footer);
+    strip = BR.el('div', { 'data-bright-rainbow': 'strip' });
+    strip.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 4px 6px;min-height:0;';
+    comp.parentElement.insertBefore(strip, comp);
+    return strip;
+  }
+  const widthOf = (n) => (n && n.isConnected ? n.getBoundingClientRect().width : 0);
+  function applyLevel(next) {
+    const footer = mountedFooter, after = anchorIn(footer);
+    const ref = after ? after.nextSibling : null;
+    if (next >= 1) stripHost(footer).append(agent.host); else footer.insertBefore(agent.host, ref);
+    if (next >= 3) stripHost(footer).append(view.host);
+    else if (!footer.contains(view.host)) footer.insertBefore(view.host, agent.host.parentNode === footer ? agent.host.nextSibling : ref);
+    view.host.toggleAttribute('data-compact', next >= 2);
+    if (next === 0 && strip) { strip.remove(); strip = null; }
+    level = next;
+    footer.dataset.brFit = String(level);
+  }
+  // Width the selector group needs vs. has. Children may shrink, so trust their scroll widths.
+  function squeeze(footer) {
+    const wrap = anchorIn(footer), trig = footer.querySelector(TRIGGER);
+    if (!wrap || !trig) return { over: false, slack: 0 };
+    const cs = getComputedStyle(wrap), gap = parseFloat(cs.columnGap) || 0;
+    let need = 0;
+    for (const k of wrap.children) need += Math.max(k.getBoundingClientRect().width, k.scrollWidth);
+    need += gap * Math.max(0, wrap.children.length - 1);
+    const have = wrap.getBoundingClientRect().width;
+    // Antigravity truncates the model name with an ellipsis span long before anything overflows.
+    let clipped = trig.scrollWidth > trig.clientWidth + 1;
+    if (!clipped) for (const n of trig.querySelectorAll('*')) { if (n instanceof HTMLElement && n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflowX !== 'visible') { clipped = true; break; } }
+    return { over: clipped || need > have + 1 || trig.getBoundingClientRect().width < 24, slack: have - need };
+  }
+  function fit() {
+    if (fitting || !view || !agent || !mountedFooter) return;
+    fitting = true;
+    try {
+      for (let i = 0; i < 4; i++) {
+        const sq = squeeze(mountedFooter);
+        if (sq.over && level < 3) {
+          const before = widthOf(mountedFooter.contains(agent.host) ? agent.host : null) + widthOf(mountedFooter.contains(view.host) ? view.host : null);
+          applyLevel(level + 1);
+          const after = widthOf(mountedFooter.contains(agent.host) ? agent.host : null) + widthOf(mountedFooter.contains(view.host) ? view.host : null);
+          cost[level] = Math.max(cost[level], before - after);
+          continue;
+        }
+        if (!sq.over && level > 0 && sq.slack > cost[level] + 12) { applyLevel(level - 1); if (squeeze(mountedFooter).over) { applyLevel(level + 1); break; } continue; }
+        break;
+      }
+    } finally { fitting = false; }
+    if (cat) placeCat();
+  }
+  let fitObs = null;
+  BR.debug.fit = () => ({ level, cost: cost.slice(), strip: !!(strip && strip.isConnected), trig: Math.round(widthOf(mountedFooter && mountedFooter.querySelector(TRIGGER))) });
+
   function ensure() {
     const footer = findFooter();
     if (!footer) { teardown(); return; }
     const trigWrap = anchorIn(footer);
-    if (!view || mountedFooter !== footer || !footer.contains(view.host)) {
+    if (!view || mountedFooter !== footer || !owned(view.host) || !owned(agent.host)) {
       teardown();
       view = createView();
       agent = createAgentChip();
@@ -493,16 +559,24 @@ const HudBar = (() => {
       const after = trigWrap ? trigWrap.nextSibling : null;
       footer.insertBefore(agent.host, after);
       footer.insertBefore(view.host, after);
+      level = 0;
+      if (fitObs) fitObs.disconnect();
+      fitObs = new ResizeObserver(() => fit());
+      fitObs.observe(footer);
       ctx = null;
       paint();
       refresh(false);
       refreshContext();
     }
+    fit();
     ensureCat(footer);
   }
   function teardown() {
     if (view) view.destroy(); if (agent) agent.destroy(); if (cat) cat.destroy();
     view = agent = cat = null; mountedFooter = null;
+    if (fitObs) { fitObs.disconnect(); fitObs = null; }
+    if (strip) { strip.remove(); strip = null; }
+    level = 0;
   }
 
   BR.every(() => { if (document.hasFocus()) refresh(true); }, POLL_MS);

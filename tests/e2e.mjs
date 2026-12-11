@@ -150,6 +150,21 @@ try {
     await mouse('mouseMoved', 5, 5);
   }
 
+  // ---- Resize: the model selector never vanishes; the agent chip moves up first ----
+  {
+    const trigOk = `(() => { const t = document.querySelector('[data-testid="model-selector-trigger"]'); const r = t.getBoundingClientRect(); const w = t.closest('.left').getBoundingClientRect(); const l = t.querySelector('.mlabel'); return r.width > 60 && l.scrollWidth <= l.clientWidth + 1 && r.right <= w.right + 1; })()`;
+    const where = `(() => { const s = document.querySelector('[data-bright-rainbow="strip"]'); return { level: __brightRainbow.debug.fit().level, agentUp: !!(s && s.contains(document.querySelector('[data-bright-rainbow="agent"]'))), hudUp: !!(s && s.contains(document.querySelector('[data-bright-rainbow="hud"]'))), stripAbove: !!s && s.getBoundingClientRect().bottom <= document.querySelector('.card').getBoundingClientRect().top + 1 }; })()`;
+    const results = [];
+    for (const w of [1100, 700, 560, 440, 1100]) {
+      await viewport(w, 700); await sleep(350);
+      results.push({ w, ok: await ev(trigOk), ...(await ev(where)) });
+    }
+    check('model selector stays fully visible at every width', results.every((r) => r.ok), JSON.stringify(results));
+    check('narrow: agent chip moves to a strip above the composer, HUD follows only when needed', results[2].agentUp && results[2].stripAbove && results[3].level >= results[2].level && results[1].level <= results[2].level, JSON.stringify(results));
+    check('wide again: everything returns to the footer', results[4].level === 0 && !results[4].agentUp && !results[4].hudUp && !(await ev(`!!document.querySelector('[data-bright-rainbow="strip"]')`)), JSON.stringify(results[4]));
+    await viewport(900, 700);
+  }
+
   // ---- Koi background ----
   await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await waitFor(`!!document.querySelector('canvas[data-bright-rainbow="koi"]')`, 4000);
