@@ -5,11 +5,17 @@ Antigravity plugin that adds a game-like effort picker, a live usage HUD, a smal
 ## Features
 
 - **Ember slingshot effort picker:** sits at the bottom of the model menu. Pull the ember back, aim and release at one of the towers (Low, Med, High, XHigh); the tower you hit becomes the thinking effort. The dotted aim guide shows where the shot will land, and that is exactly what gets picked. A full pull reaches XHigh. You can also click a label or use the arrow keys. Five aimed direct hits in a row turn the ember gold.
-- **Settings gear** in the Thinking effort header: Sound, Calm (no shake or sound, fewer effects, slower koi), Koi, Cat (Off / Black / White) and Aim guide (Short / Full / Off). Settings are saved on this machine.
+- **Settings gear** in the Thinking effort header (Antigravity's own settings icon): Sound, Calm (no shake or sound, fewer effects, slower koi), Koi, Cat (Off / Black / White) and Aim guide (Short / Full / Off). Settings, and where the cat sits, survive quitting and reopening Antigravity: the daemon keeps them in `%LOCALAPPDATA%\bright-rainbow\ui-state.json` (the page's own storage starts empty on every launch, because its address changes).
 - **Usage HUD** in the composer, next to Turbo:
-  - **Context gauge:** the conversation's real token use against the model's real context window (a 1M model shows 1M, a 512K model shows 512K). Click it for a breakdown: System, Tools, Skills & agents, Conversation.
+  - **Context gauge:** the conversation's token use against the point where Antigravity compacts it. Click it for the full picture, all read from Antigravity's own model list (nothing hardcoded, so new models show their own numbers):
+    - **In use:** tokens and %.
+    - **Compacts at:** Antigravity's working limit for this model (for example 512K for Gemini 4, 256K for Claude). When the conversation reaches it, older steps are summarised and usage drops.
+    - **Model max:** what the model itself can take (for example 1M), and its longest reply.
+    - **Last compacted:** when it last happened and how far usage dropped (or "Earlier in this conversation" when Antigravity reports it).
+    - A breakdown: System, Tools, Skills & agents, Conversation (new kinds of context show under their own name).
   - **5h and Wk limit cells:** fill to the remaining quota. Hover for the % left and reset time; click for tank cards with a pace forecast.
-- **Main Agent chip:** moved out of the model menu into the composer. Lists your enabled agents and switches using Antigravity's own selector.
+- **Main Agent chip:** moved out of the model menu into the composer, with Antigravity's own agent icon. Lists your enabled agents and switches using Antigravity's own selector.
+- **Fits any width:** the model selector is never squeezed out. As the composer narrows, the agent chip moves to a strip just above the composer, then the HUD goes compact, then moves up too. Widen it again and everything goes back.
 - **Tidier model menu:** View Usage, Main Agent and the upgrade banner are hidden (they come back when the plugin is removed).
 
 ## Koi background
@@ -26,7 +32,9 @@ Two ink-brush koi swim behind the main panel: one solid, one outlined, like yin 
 
 Soot (black) or Snow (white, blue eyes) sits on the top edge of the composer. Pick the coat in the gear menu.
 
-**Moves like a cat.** Every so often it stands up, turns, and walks along the edge on four legs (diagonal pairs move together, and the walking speed matches its stride so the paws don't slide). On longer trips it stops halfway to look around, then sits down facing the way it went. It stays to the right of the workspace chips so it never blocks them. In between it stretches, licks a paw, looks around, swishes its tail, twitches an ear, and yawns before napping. If you hover near it for a while it gives you a slow blink.
+**Moves like a cat.** It has a real skeleton: body, head, tail and four legs posed every frame. The legs follow a gait cycle driven by distance travelled, so a planted paw stays put while the body moves over it (no sliding feet). It walks when strolling, trots, and gallops when it sprints, picking the gait from its speed; it speeds up and slows down smoothly, stops exactly where it meant to, and brakes before turning around. Every so often it strolls along the edge, sometimes pausing halfway to look around, then sits facing the way it went. It walks around anything standing on the edge (workspace chips, the agent strip) so it never blocks a click. In between it stretches, licks a paw, looks around, swishes its tail, twitches an ear, and yawns before napping. If you hover near it for a while it gives you a slow blink.
+
+**Pick it up.** Drag it and it hangs by the scruff, swinging with how you move it. Let go near the composer's top edge and it jumps or drops back home; let go anywhere else and it lands right there and lives there (it strolls around its new spot). The spot is saved.
 
 **Reacts to you.** It watches your pointer, perks up while you type ("…" if you type for a long time), hops with a ♪ when you send a message, flinches at big slingshot hits, gets worried when a limit drops under 15%, and falls asleep after 30 s of quiet (move the pointer near it to wake it).
 
@@ -35,12 +43,12 @@ Soot (black) or Snow (white, blue eyes) sits on the top edge of the composer. Pi
 | Emote | What happens |
 | --- | --- |
 | ♥ Pet | Hearts; pet a few times for a ♪ and a purr. Seven quick pets and it gets grumpy for a moment. |
-| Butterfly | A butterfly flutters in. The cat watches, wiggles and pounces. Sometimes it escapes ("?"), sometimes it lands on the cat's head. |
-| Yarn ball | A ball of yarn rolls in along the edge, the cat bats it away and hops after it. |
-| Laser dot | A red dot zips around. Pupils go wide, the cat turns to follow it, then pounces on it and looks puzzled when it vanishes. |
-| Fish snack | A fish drops in, the cat leans down, eats it in three bites and licks its lips. |
+| Butterfly | A butterfly wanders in on its own flight path. The cat watches, stalks low and slow toward it, wiggles its hips, and leaps at where the butterfly *will* be. It usually dodges ("?"); sometimes it settles on the cat's head before flying off. |
+| Yarn ball | A ball rolls in with real physics (gravity, bounces, spin, friction). The cat runs it down and bats it, chases it again (hooking it back when it's near a wall), and finally pounces and pins it. |
+| Laser dot | A red dot darts around (a hand holding a pointer trembles). Pupils go wide; the cat sprints after it, brakes and turns when it doubles back, rears up to bat at it when it's on the wall, then wiggles and pounces and looks under its paws when it vanishes. |
+| Fish snack | A fish drops in and bounces. The cat trots over, lowers its head, eats it in three bites, then sits and licks its lips. |
 
-Drag the cat to move it; it remembers the spot. It costs nothing while idle: no animation loop, just one 1-second timer. Each move is a short CSS animation, and each emote cleans up after itself.
+It costs nothing while idle: no animation loop, just one 1-second timer. Frames run only while it is doing something, and each emote cleans up after itself.
 
 ## How it works
 
@@ -76,7 +84,7 @@ This removes the injected UI from open windows, strips the flag from your shortc
 ## Develop
 
 ```powershell
-npm test                 # e2e: headless Chrome + mock workbench + the real daemon (59 checks, including Antigravity 2.39 data shapes)
+npm test                 # e2e: headless Chrome + mock workbench + the real daemon (75 checks, including Antigravity 2.39 data shapes, narrow layouts, a paw-skating check and drag-and-drop)
 npm run dev              # live inject into running Antigravity, hot-reload on client/ edits
 npm run state            # print injected state from the running app
 npm run remove           # tear down the injected UI
