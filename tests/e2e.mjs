@@ -264,23 +264,54 @@ try {
   await click(calmRow.cx, calmRow.cy); // restore defaults
   await sleep(1700);
   check('cat comes back black when picked', (await ev(`(() => { const c = document.querySelectorAll('[data-bright-rainbow="cat"]'); return c.length === 1 && !c[0].shadowRoot.querySelector('.cat').classList.contains('white'); })()`)));
-  // Stroll: stands up (side-view walker), walks with a leg gait, then sits back down somewhere new.
-  const walk = await ev(`(async () => { const h = document.querySelector('[data-bright-rainbow="cat"]'), c = h.shadowRoot.querySelector('.cat');
-    const x0 = h.getBoundingClientRect().left; const soot = __brightRainbow.debug.soot; soot.stroll();
-    await new Promise(r => setTimeout(r, 700));
-    const standing = c.classList.contains('standing'), walking = c.classList.contains('walk');
-    const legAnim = getComputedStyle(c.querySelector('.w-leg.gait-a')).animationName;
-    for (let i = 0; i < 120 && soot.walking; i++) await new Promise(r => setTimeout(r, 100));
-    await new Promise(r => setTimeout(r, 400));
-    return { standing, walking, legAnim, moved: Math.round(h.getBoundingClientRect().left - x0), sat: !c.classList.contains('standing') && !h.style.transform }; })()`);
-  check('cat stands, walks with a leg gait, then sits down elsewhere', walk.standing && walk.walking && walk.legAnim === 'gait' && Math.abs(walk.moved) >= 16 && walk.sat, JSON.stringify(walk));
-  const avoid = await ev(`(async () => { const soot = __brightRainbow.debug.soot, h = soot.host.getRootNode().host;
-    const chips = [...document.querySelectorAll('[data-testid="input-box-bottom-toolbar"] button')].map(b => b.getBoundingClientRect().right);
-    const edge = Math.max(...chips); let worst = Infinity; soot.stopWalk(); soot.nextAct = Date.now() + 1e9; const log = [__brightRainbow.debug.catGeo()];
-    for (let k = 0; k < 6; k++) { const res = soot.opts.onWalk(-400, 2000); if (res) await new Promise(r => setTimeout(r, res.ms + 50)); soot.opts.onWalkEnd(); worst = Math.min(worst, h.getBoundingClientRect().left); log.push(__brightRainbow.debug.catGeo().left); }
-    return { edge: Math.round(edge), catLeft: Math.round(worst), log }; })()`);
-  check('strolls never wander over the workspace chips', avoid.catLeft >= avoid.edge, JSON.stringify(avoid));
-  // Click opens the emote picker; each emote plays its props and cleans up after itself.
+  // ---- Soot's motion engine ----
+  const SOOT = `__brightRainbow.debug.soot`;
+  const STAGE = `document.querySelector('[data-bright-rainbow="catstage"]').shadowRoot`;
+  await ev(`${SOOT}.nextAct = Date.now() + 1e9; 1`); // no idle acts during the tests
+  const untilIdle = async (ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (!(await ev(`!!${SOOT}.job`))) return true; await sleep(80); } return false; };
+  // Walk: stands up, real leg motion, arrives exactly where it was sent, sits. Planted paws must not
+  // slide along the floor (the stride matches the body's travel).
+  await ev(`(() => { const s = ${SOOT}, g = __brightRainbow.debug.catGeo(); window.__walkT = Math.round(Math.max(g.lo, Math.min(g.hi, s.x + (s.x - g.lo > 130 ? -120 : 120)))); window.__walk = { standing: false, legMoved: false, samples: [] };
+    s.stroll(window.__walkT);
+    const paw = s.rigEls.legs[0].paw; let prevA = null;
+    const loop = () => { if (!s.job) return; const w = window.__walk, l = s.rig.legs[0];
+      if (s.host.classList.contains('standing')) w.standing = true;
+      if (prevA != null && Math.abs(l.a - prevA) > 0.5) w.legMoved = true; prevA = l.a;
+      if (s.v > 12) { const r = paw.getBoundingClientRect(); w.samples.push({ x: r.left + r.width / 2, lift: l.lift }); }
+      requestAnimationFrame(loop); };
+    requestAnimationFrame(loop); return 1; })()`);
+  await untilIdle(15000); await sleep(150);
+  const walk = await ev(`(() => { const s = ${SOOT}, w = window.__walk; let drift = 0, run = [];
+    for (const p of w.samples.concat({ lift: 1 })) { if (p.lift < 0.03) run.push(p.x); else { if (run.length > 2) drift = Math.max(drift, Math.max(...run) - Math.min(...run)); run = []; } }
+    return { standing: w.standing, legMoved: w.legMoved, end: Math.round(s.x), target: window.__walkT, sat: !s.host.classList.contains('standing'), drift: +drift.toFixed(2), n: w.samples.length }; })()`);
+  check('cat stands, walks with leg motion, arrives exactly where sent, sits', walk.standing && walk.legMoved && Math.abs(walk.end - walk.target) <= 1 && walk.sat, JSON.stringify(walk));
+  check('planted paws do not skate while it walks', walk.n > 10 && walk.drift < 2.5, JSON.stringify(walk));
+  {
+    const chips = await ev(`Math.max(...[...document.querySelectorAll('[data-testid="input-box-bottom-toolbar"] button')].map(b => b.getBoundingClientRect().right))`);
+    let worst = Infinity;
+    for (let k = 0; k < 2; k++) { await ev(`${SOOT}.stroll(-5000); 1`); await untilIdle(15000); worst = Math.min(worst, await ev(`${SOOT}.x`)); }
+    check('strolls never wander over the workspace chips', worst >= chips, JSON.stringify({ chips: Math.round(chips), worst: Math.round(worst), geo: await ev('__brightRainbow.debug.catGeo()') }));
+    await ev(`${SOOT}.stroll(1e5); 1`); await untilIdle(15000);
+  }
+  // Pick it up and put it anywhere; it hangs by the scruff while held and lands where dropped.
+  {
+    const cr = await rectOf(`document.querySelector('[data-bright-rainbow="cat"]')`);
+    await mouse('mouseMoved', cr.cx, cr.cy); await mouse('mousePressed', cr.cx, cr.cy);
+    for (let i = 1; i <= 12; i++) { await mouse('mouseMoved', cr.cx + (260 - cr.cx) * i / 12, cr.cy + (200 - cr.cy) * i / 12); await sleep(16); }
+    const held = await ev(`(() => { const s = ${SOOT}; return s.host.classList.contains('held') && s.rig.pitch < -40; })()`);
+    await mouse('mouseReleased', 260, 200); await untilIdle(5000); await sleep(200);
+    const g = await ev('__brightRainbow.debug.catGeo()');
+    const r = await rectOf(`document.querySelector('[data-bright-rainbow="cat"]')`);
+    check('drag: it hangs by the scruff while held', held);
+    check('drag: drop it anywhere and it stays there (saved)', g.mode === 'free' && Math.abs(r.cx - 260) < 8 && Math.abs(r.y + r.h - 230) < 8 && (await ev(`__brightRainbow.saved.cat.mode`)) === 'free', JSON.stringify({ g, r }));
+    const card = await rectOf(`document.querySelector('.card')`);
+    await mouse('mouseMoved', r.cx, r.cy); await mouse('mousePressed', r.cx, r.cy);
+    for (let i = 1; i <= 12; i++) { await mouse('mouseMoved', r.cx + (card.x + card.w - 140 - r.cx) * i / 12, r.cy + (card.y - 30 - r.cy) * i / 12); await sleep(16); }
+    await mouse('mouseReleased', card.x + card.w - 140, card.y - 30); await untilIdle(5000); await sleep(200);
+    const home = await ev(`(() => { const c = document.querySelector('[data-bright-rainbow="cat"]').getBoundingClientRect(), f = document.querySelector('.card').getBoundingClientRect(); return { mode: __brightRainbow.debug.catGeo().mode, bottom: Math.round(c.bottom), top: Math.round(f.top), saved: __brightRainbow.saved.cat.mode }; })()`);
+    check('drag: drop it near the composer and it goes back home on the edge', home.mode === 'composer' && home.saved === 'composer' && home.bottom > home.top - 6 && home.bottom < home.top + 12, JSON.stringify(home));
+  }
+  // Click opens the emote picker.
   const catR = await rectOf(`document.querySelector('[data-bright-rainbow="cat"]')`);
   await click(catR.cx, catR.cy); await sleep(150);
   const picks = await ev(`[...document.querySelector('[data-bright-rainbow="cat"]').shadowRoot.querySelectorAll('.emote-pick [data-emote]')].map(b => b.dataset.emote).join(',')`);
@@ -288,17 +319,25 @@ try {
   await shot('cat-picker');
   const bf = await rectOf(`document.querySelector('[data-bright-rainbow="cat"]').shadowRoot.querySelector('[data-emote="butterfly"]')`);
   await click(bf.cx, bf.cy); await sleep(1500);
-  check('butterfly emote: picker closes, butterfly flies in', await ev(`(() => { const r = document.querySelector('[data-bright-rainbow="cat"]').shadowRoot; return !r.querySelector('.emote-pick') && !!r.querySelector('.prop.bfly'); })()`));
+  check('butterfly emote: picker closes, butterfly flies on the stage', await ev(`!document.querySelector('[data-bright-rainbow="cat"]').shadowRoot.querySelector('.emote-pick') && !!${STAGE}.querySelector('.prop.bfly')`));
   await shot('cat-butterfly');
+  await untilIdle(25000);
+  // Each emote: its prop appears, the cat really chases/acts, everything cleans up, the cat sits.
   const emoteRun = {};
   for (const id of ['butterfly', 'yarn', 'laser', 'snack']) {
-    emoteRun[id] = await ev(`(async () => { const soot = __brightRainbow.debug.soot, r = soot.host.getRootNode();
-      if ('${id}' !== 'butterfly') { soot.emote('${id}'); await new Promise(q => setTimeout(q, 600)); if (!r.querySelector('.prop')) return 'no prop'; }
-      for (let i = 0; i < 75 && soot.emoting; i++) await new Promise(q => setTimeout(q, 100));
-      return !soot.emoting && !r.querySelector('.prop'); })()`);
+    await ev(`window.__e = { x0: ${SOOT}.x, s0: { ...${SOOT}.stats }, moved: 0 }; ${SOOT}.emote('${id}'); (function m() { const s = ${SOOT}; if (!s.job) return; window.__e.moved = Math.max(window.__e.moved, Math.abs(s.x - window.__e.x0)); requestAnimationFrame(m); })(); 1`);
+    await sleep(700);
+    const hadProp = await ev(`!!${STAGE}.querySelector('.prop')`);
+    const done = await untilIdle(25000);
+    emoteRun[id] = { hadProp, done, ...(await ev(`(() => { const s = ${SOOT}, e = window.__e; return { clean: !${STAGE}.querySelector('.prop'), sat: !s.host.classList.contains('standing'), moved: Math.round(e.moved), d: Object.fromEntries(Object.keys(e.s0).map(k => [k, s.stats[k] - e.s0[k]])) }; })()`)) };
   }
-  check('every emote plays and cleans up (butterfly, yarn, laser, snack)', Object.values(emoteRun).every((v) => v === true), JSON.stringify(emoteRun));
-  const emote = await ev(`(async () => { const soot = __brightRainbow.debug.soot; for (let i = 0; i < 3; i++) soot.pet(); await new Promise(r => setTimeout(r, 400)); return [...soot.host.querySelectorAll('.bub')].map(b => b.textContent).join(''); })()`);
+  const ok = (r) => r.hadProp && r.done && r.clean && r.sat;
+  check('every emote plays and cleans up (butterfly, yarn, laser, snack)', Object.values(emoteRun).every(ok), JSON.stringify(emoteRun));
+  check('laser: the cat sprints after the dot (several chases, real distance)', emoteRun.laser.d.chases >= 3 && emoteRun.laser.moved > 40, JSON.stringify(emoteRun.laser));
+  check('yarn: the cat bats the ball several times, then pounces on it', emoteRun.yarn.d.bats >= 3 && emoteRun.yarn.d.pounces === 1, JSON.stringify(emoteRun.yarn));
+  check('butterfly: the cat stalks and leaps at it', emoteRun.butterfly.d.leaps >= 1, JSON.stringify(emoteRun.butterfly));
+  check('snack: the cat walks over to the fish', emoteRun.snack.moved > 10, JSON.stringify(emoteRun.snack));
+  const emote = await ev(`(async () => { const soot = ${SOOT}; for (let i = 0; i < 3; i++) soot.pet(); await new Promise(r => setTimeout(r, 400)); return [...soot.host.querySelectorAll('.bub')].map(b => b.textContent).join(''); })()`);
   check('petting shows emotes (heart, note)', emote.includes('♥') && emote.includes('♪'), emote);
 
   // Narrow panel: game fits.
@@ -320,7 +359,8 @@ try {
   await press('Escape', 'Escape', 27);
   await click(trig.cx, trig.cy);
   await sleep(150);
-  check('game unmounts when panel closes', (await ev(`document.querySelectorAll('[data-bright-rainbow="effort"]').length`)) === 0 && (await ev(`document.querySelectorAll('[data-br-hidden]').length`)) === 0);
+  check('game unmounts when panel closes', (await ev(`document.querySelectorAll('[data-bright-rainbow="effort"]').length`)) === 0 && (await ev(`document.querySelectorAll('[data-br-hidden]').length`)) === 0,
+    await ev(`JSON.stringify({ effort: document.querySelectorAll('[data-bright-rainbow="effort"]').length, hidden: document.querySelectorAll('[data-br-hidden]').length, panel: !!document.querySelector('[data-testid="model-selector-panel"]'), trig: document.querySelector('[data-testid="model-selector-trigger"]').getBoundingClientRect().toJSON(), at: (() => { const e = document.elementFromPoint(${trig.cx}, ${trig.cy}); return e && (e.tagName + '.' + (e.dataset.brightRainbow || e.className)); })(), fit: __brightRainbow.debug.fit() })`));
 
   // Security: zero innerHTML/eval/new Function in the injected client.
   const clientDir = path.join(HERE, '..', 'client');

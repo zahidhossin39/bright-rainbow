@@ -84,7 +84,7 @@
   trig.addEventListener('click', () => (open ? closePanel() : openPanel()));
   document.addEventListener('pointerdown', (e) => {
     const p = document.querySelector('[data-testid="model-selector-panel"]');
-    if (p && !e.composedPath().includes(p) && e.target !== trig) closePanel();
+    if (p && !e.composedPath().includes(p) && !trig.contains(e.target)) closePanel();
   });
 
   // ---- Fake Language Server client on the root fiber ----

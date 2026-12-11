@@ -389,75 +389,107 @@ const HudBar = (() => {
     paint();
   }
 
-  // ---------- Soot (fixed-position host that sits on the composer's top edge) ----------
-  let catOff = BR.saved.cat && Number.isFinite(Number(BR.saved.cat.off)) ? Number(BR.saved.cat.off) : 96;
+  // ---------- Soot: where it lives ----------
+  // Default home is the composer's top edge (kept as an offset from its right end, so it rides the
+  // composer through resizes and as the input grows). Drop it anywhere else and it lives there
+  // (kept as a share of the window, so it stays on screen). Both survive restarts.
+  const savedCat = BR.saved.cat || {};
+  const catPlace = {
+    mode: savedCat.mode === 'free' && Number(savedCat.fx) >= 0 && Number(savedCat.fy) >= 0 ? 'free' : 'composer',
+    off: Number.isFinite(Number(savedCat.off)) ? Number(savedCat.off) : 96, fx: Number(savedCat.fx), fy: Number(savedCat.fy),
+  };
   const composerBox = (footer) => (footer.parentElement && footer.parentElement.closest('form')) || footer.parentElement || footer;
-  function placeCat() {
-    if (!cat || !mountedFooter) return;
-    const r = composerBox(mountedFooter).getBoundingClientRect();
-    const off = BR.clamp(catOff, 0, Math.max(0, r.width - 64));
-    cat.host.style.left = Math.round(r.right - 64 - off) + 'px';
-    cat.host.style.top = Math.round(r.top - 47) + 'px';
+  // Things standing on the composer's top edge (workspace chips, our strip): the cat walks around them.
+  let obsCache = { at: 0, list: [] };
+  function catObstacles(r) {
+    if (Date.now() - obsCache.at < 300) return obsCache.list;
+    const list = [];
+    const consider = (n) => {
+      const b = n.getBoundingClientRect();
+      if (!b.width || b.bottom < r.top - 16 || b.bottom > r.top + 16 || b.top > r.top || b.right < r.left || b.left > r.right) return;
+      list.push({ l: b.left, r: b.right });
+    };
+    for (const t of document.querySelectorAll('[data-testid="input-box-bottom-toolbar"]')) if (t.offsetParent) for (const n of t.querySelectorAll('button, [role="button"]')) consider(n);
+    if (strip && strip.isConnected) for (const n of strip.children) consider(n);
+    obsCache = { at: Date.now(), list };
+    return list;
   }
+  const catWorld = {
+    surface(x) {
+      const W = innerWidth, H = innerHeight;
+      if (catPlace.mode === 'free' || !mountedFooter) {
+        const ax = BR.clamp((catPlace.fx || 0.5) * W, 0, W - 64), floor = BR.clamp((catPlace.fy || 0.5) * H, 60, H - 2);
+        return { mode: 'free', floor, ref: null, lo: Math.max(0, ax - 150), hi: Math.min(W - 64, ax + 150) };
+      }
+      const r = composerBox(mountedFooter).getBoundingClientRect();
+      let lo = r.left + 4, hi = r.right - 68;
+      const cx = (x == null ? r.right - 64 - catPlace.off : x) + 32;
+      for (const o of catObstacles(r)) {
+        if (o.r <= cx) lo = Math.max(lo, o.r + 6);
+        else if (o.l >= cx) hi = Math.min(hi, o.l - 70);
+        else if (cx - o.l < o.r - cx) hi = Math.min(hi, o.l - 70);
+        else lo = Math.max(lo, o.r + 6);
+      }
+      return { mode: 'composer', floor: r.top + 4, ref: r.right, lo, hi };
+    },
+    start() {
+      const s = this.surface(null);
+      if (s.mode === 'free') return { x: BR.clamp(catPlace.fx * innerWidth, 0, innerWidth - 64), floor: s.floor, ref: null };
+      const r = composerBox(mountedFooter).getBoundingClientRect();
+      return { x: BR.clamp(r.right - 64 - catPlace.off, r.left, r.right - 64), floor: s.floor, ref: s.ref };
+    },
+    // Where a dropped cat lands: near the composer's top edge -> home; anywhere else -> right there.
+    drop(px, py) {
+      const r = mountedFooter && composerBox(mountedFooter).getBoundingClientRect();
+      if (r && px > r.left - 30 && px < r.right + 30 && py > r.top - 110 && py < r.top + 60) {
+        catPlace.mode = 'composer';
+        return { floor: r.top + 4, x: BR.clamp(px - 32, r.left + 4, r.right - 68) };
+      }
+      catPlace.mode = 'free';
+      const floor = BR.clamp(py + 30, 60, innerHeight - 2), x = BR.clamp(px - 32, 0, innerWidth - 64);
+      catPlace.fx = x / innerWidth; catPlace.fy = floor / innerHeight;
+      return { floor, x };
+    },
+    save(x, floor) {
+      if (catPlace.mode === 'composer' && mountedFooter) {
+        const r = composerBox(mountedFooter).getBoundingClientRect();
+        catPlace.off = Math.round(r.right - 64 - x);
+        BR.persist('cat', { mode: 'composer', off: catPlace.off });
+      } else {
+        catPlace.fx = x / innerWidth; catPlace.fy = floor / innerHeight;
+        BR.persist('cat', { mode: 'free', fx: +catPlace.fx.toFixed(4), fy: +catPlace.fy.toFixed(4) });
+      }
+    },
+  };
+  function placeCat() { if (cat) cat.soot.place(); }
   function ensureCat(footer) {
     if (!BR.settings.cat) { if (cat) { cat.destroy(); cat = null; } return; }
     if (!cat) {
       const { host, root } = BR.shadowHost('cat', CSS.cat);
       document.body.append(host);
+      const st = BR.shadowHost('catstage', CSS.cat);
+      document.body.append(st.host);
+      const stage = BR.el('div', { class: 'stage' });
+      st.root.append(stage);
       const holder = BR.el('div');
       root.append(holder);
-      let start = 0;
-      const box = () => composerBox(mountedFooter).getBoundingClientRect();
-      const maxOff = () => Math.max(0, box().width - 64);
-      // Strolls stay right of the workspace chips (This Computer / project / checkout) sitting on the
-      // card's top edge, so the cat never wanders over them and blocks a click. Dragging is unrestricted.
-      const chipEdge = () => {
-        const b = box(); let right = -Infinity;
-        for (const t of document.querySelectorAll('[data-testid="input-box-bottom-toolbar"]')) {
-          const tr = t.getBoundingClientRect();
-          if (!t.offsetParent || Math.abs(tr.bottom - b.top) > 14) continue;
-          for (const n of t.querySelectorAll('button, [role="button"]')) { const r = n.getBoundingClientRect(); if (r.width) right = Math.max(right, r.right); }
-        }
-        return right;
-      };
-      const walkMax = () => { const b = box(), edge = chipEdge(); return Math.max(0, Math.min(maxOff(), edge > -Infinity ? b.right - 64 - (edge + 8) : Infinity)); };
-      // Strolls slide the host with a composited transform, then commit the new offset.
-      const settle = () => { host.style.transition = ''; host.style.transform = ''; placeCat(); };
       const soot = new SootKit.SootCat(holder, {
-        settings: BR.settings,
+        settings: BR.settings, box: host, stage, world: catWorld,
         sfx: { purr: () => BR.debug.game && BR.debug.game.sfx.purr() },
-        onDragStart: () => { if (host.style.transform) { const r = host.getBoundingClientRect(), b = box(); catOff = BR.clamp(b.right - 64 - r.left, 0, maxOff()); settle(); } start = catOff; },
-        onDrag: (dx) => { catOff = start - dx; placeCat(); },
-        onDrop: () => { catOff = BR.clamp(catOff, 0, maxOff()); BR.persist('cat', { mode: 'composer', off: Math.round(catOff) }); },
-        onWalk: (dist, speed) => {
-          if (!mountedFooter) return null;
-          // A walk already in flight: commit where the cat really is before starting the next one.
-          if (host.style.transform) { const r = host.getBoundingClientRect(), b = box(); catOff = BR.clamp(b.right - 64 - r.left, 0, maxOff()); settle(); }
-          const next = BR.clamp(catOff - dist, 0, Math.max(walkMax(), catOff));
-          const dx = catOff - next;
-          if (Math.abs(dx) < 16) return null;
-          const ms = Math.round(Math.abs(dx) / (speed || 30) * 1000);
-          // Gentle ease in/out: a cat eases into its stride and slows before stopping.
-          host.style.transition = `transform ${ms}ms cubic-bezier(.32,.06,.68,.94)`;
-          host.style.transform = `translateX(${dx}px)`;
-          catOff = next;
-          return { dx, ms };
-        },
-        onWalkEnd: () => {
-          // Commit where it actually is (it may have been stopped part way).
-          const r = host.getBoundingClientRect(), b = box();
-          catOff = BR.clamp(b.right - 64 - r.left, 0, maxOff());
-          settle();
-          BR.persist('cat', { mode: 'composer', off: Math.round(catOff) });
-        },
       });
       const input = composerBox(footer).querySelector('[contenteditable="true"], textarea');
       soot.inputEl = input;
       const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) soot.react('send'); else soot.react('typing'); };
       if (input) input.addEventListener('keydown', onKey);
+      // The composer grows as you type more lines: the cat rides its top edge.
+      const ro = new ResizeObserver(() => soot.place());
+      ro.observe(composerBox(footer));
       BR.debug.soot = soot;
-      BR.debug.catGeo = () => ({ off: Math.round(catOff), walkMax: Math.round(walkMax()), maxOff: Math.round(maxOff()), chipEdge: Math.round(chipEdge()), boxRight: Math.round(box().right), left: Math.round(host.getBoundingClientRect().left) });
-      cat = { host, soot, setLow: (on) => soot.setLow(on), react: (t, d) => soot.react(t, d), destroy() { if (input) input.removeEventListener('keydown', onKey); soot.destroy(); BR.dropHost(host); } };
+      BR.debug.catGeo = () => { const s = catWorld.surface(soot.x); return { mode: catPlace.mode, x: Math.round(soot.x), floor: Math.round(soot.floor), lo: Math.round(s.lo), hi: Math.round(s.hi), left: Math.round(host.getBoundingClientRect().left) }; };
+      cat = {
+        host, soot, setLow: (on) => soot.setLow(on), react: (t, d) => soot.react(t, d),
+        destroy() { ro.disconnect(); if (input) input.removeEventListener('keydown', onKey); soot.destroy(); BR.dropHost(host); BR.dropHost(st.host); },
+      };
     }
     placeCat();
   }
