@@ -168,12 +168,75 @@ const HudBar = (() => {
     // (the composer may already be set to a different model for the next message).
     const cfg = a.executorMetadata && a.executorMetadata.cascadeConfig;
     const plan = cfg && cfg.plannerConfig;
-    const model = plan && plan.modelName ? prettyModel(plan.modelName) : modelName();
+    const label = modelName();
+    const info = modelInfo(plan && plan.modelName, label);
+    const model = (info && info.name) || (plan && plan.modelName ? prettyModel(plan.modelName) : label);
     // Antigravity's own indicator says when the conversation was compacted since the last answer.
     const native = document.querySelector('[data-testid="context-usage-indicator"]');
     const compacted = !!(native && /compacted/i.test(native.getAttribute('aria-label') || ''));
-    return { used, max, parts, model, compacted, conversationId: a.conversationId || null };
+    const id = a.conversationId || null;
+    noteUsage(id, used, max);
+    const log = (id && compactLog[id]) || [];
+    return {
+      used, max, parts, model, compacted, conversationId: id,
+      modelMax: info ? info.modelMax : 0, maxOutput: info ? info.maxOutput : 0,
+      // usage carries estimatedAfterCompaction once Antigravity has summarised this conversation
+      afterCompaction: !!u.estimatedAfterCompaction, lastCompaction: log[log.length - 1] || null,
+    };
   }
+  // ---------- Model catalog: Antigravity's own per-model limits ----------
+  // cloudCodeService.getAvailableModels() lists every model with its real maxTokens / maxOutputTokens
+  // and the checkpointer experiment (max_token_limit = where Antigravity compacts). Nothing is
+  // hardcoded, so a model released tomorrow shows its own numbers.
+  let catalog = null, catalogAt = 0, catalogBusy = false;
+  const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  function parseCatalog(resp) {
+    const byId = new Map(), byName = new Map();
+    for (const [id, m] of Object.entries((resp && resp.models) || {})) {
+      if (!m || typeof m !== 'object') continue;
+      let ck = null;
+      const ex = m.modelExperiments && m.modelExperiments.experiments;
+      const raw = ex && ex.CASCADE_USE_EXPERIMENT_CHECKPOINTER && ex.CASCADE_USE_EXPERIMENT_CHECKPOINTER.value;
+      try { ck = raw && JSON.parse(raw.value != null ? raw.value : raw); } catch { ck = null; }
+      const info = {
+        id, name: m.displayName || '', modelMax: Number(m.maxTokens) || 0, maxOutput: Number(m.maxOutputTokens) || 0,
+        compactAt: ck && ck.enabled !== false ? Number(ck.max_token_limit) || 0 : 0,
+      };
+      byId.set(id, info);
+      if (info.name && !byName.has(norm(info.name))) byName.set(norm(info.name), info);
+    }
+    return byId.size ? { byId, byName } : null;
+  }
+  function loadCatalog() {
+    if (catalogBusy || Date.now() - catalogAt < (catalog ? 30 * 60e3 : 60e3)) return;
+    const ls = findClient();
+    if (!ls || typeof ls.getAvailableModels !== 'function') return;
+    catalogBusy = true; catalogAt = Date.now();
+    Promise.resolve().then(() => ls.getAvailableModels())
+      .then((r) => { const c = parseCatalog(r); if (c) { catalog = c; BR.debug.models = c.byId.size; ctx = null; refreshContext(); } })
+      .catch((err) => BR.debug.errors.push('models: ' + String(err).slice(0, 200)))
+      .finally(() => { catalogBusy = false; });
+  }
+  const modelInfo = (id, label) => {
+    if (!catalog) return null;
+    return (id && catalog.byId.get(id)) || (label && catalog.byName.get(norm(label))) || null;
+  };
+
+  // ---------- Compaction history (seen by us: usage falls sharply between two reads) ----------
+  const compactLog = (BR.saved.compactions && typeof BR.saved.compactions === 'object') ? { ...BR.saved.compactions } : {};
+  const lastUsed = new Map();
+  function noteUsage(id, used, max) {
+    if (!id) return;
+    const prev = lastUsed.get(id);
+    lastUsed.set(id, used);
+    if (prev == null || prev - used < Math.max(20000, max * 0.1)) return;
+    const list = (compactLog[id] || []).concat({ at: Date.now(), from: prev, to: used }).slice(-5);
+    compactLog[id] = list;
+    const ids = Object.keys(compactLog).sort((a, b) => compactLog[b].at - compactLog[a].at);
+    for (const old of ids.slice(30)) delete compactLog[old];
+    BR.persist('compactions', compactLog);
+  }
+
   const modelName = () => {
     const t = document.querySelector(TRIGGER);
     return t ? (t.textContent || '').replace(/\s+/g, ' ').replace(/\u2304|\u25BE/g, '').trim() : '';
@@ -210,12 +273,7 @@ const HudBar = (() => {
       },
     };
   }
-  function robot() {
-    const s = BR.svg('svg', { viewBox: '0 0 24 24', class: 'ic' });
-    s.append(BR.svg('rect', { x: 5, y: 8, width: 14, height: 11, rx: 2, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }));
-    s.append(BR.svg('path', { d: 'M12 4v4M9 13h.01M15 13h.01', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' }));
-    return s;
-  }
+  const robot = () => BR.icon('smart_toy');
   function createAgentChip() {
     const { host, root } = BR.shadowHost('agent', CSS.hud);
     const name = BR.el('span', { text: 'Main Agent' });
@@ -297,7 +355,7 @@ const HudBar = (() => {
       if (cat) { const g = act; cat.setLow(!!((g['5h'] && g['5h'].frac != null && g['5h'].frac < 0.15) || (g.weekly && g.weekly.frac != null && g.weekly.frac < 0.15) || (ctx && ctx.used / ctx.max > 0.9))); }
     }
     BR.show(view.ctxItem, !!ctx);
-    if (ctx) view.gauge.set(ctx.used, ctx.max, ctx.model, ctx.parts, { compacted: ctx.compacted });
+    if (ctx) view.gauge.set(ctx.used, ctx.max, ctx.model, ctx.parts, ctx);
   }
 
   async function refresh(force) {
@@ -321,8 +379,10 @@ const HudBar = (() => {
   }
   function refreshContext() {
     if (document.hidden || !view) return;
+    loadCatalog();
     const next = readContext();
-    const same = next && ctx && next.used === ctx.used && next.max === ctx.max && next.model === ctx.model && next.compacted === ctx.compacted && next.parts.length === ctx.parts.length;
+    const same = next && ctx && next.used === ctx.used && next.max === ctx.max && next.model === ctx.model && next.compacted === ctx.compacted
+      && next.parts.length === ctx.parts.length && next.modelMax === ctx.modelMax && next.afterCompaction === ctx.afterCompaction && next.lastCompaction === ctx.lastCompaction;
     if (same || (!next && !ctx)) return;
     ctx = next;
     paint();

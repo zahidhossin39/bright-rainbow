@@ -87,12 +87,7 @@ const EffortSlider = (() => {
   }
 
   // ---------- View: the ember slingshot game (EmberGame) + settings gear ----------
-  function gearIcon() {
-    const svg = BR.svg('svg', { viewBox: '0 0 24 24' });
-    svg.append(BR.svg('circle', { cx: 12, cy: 12, r: 3, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }));
-    svg.append(BR.svg('path', { d: 'M12 3v2.5m0 13V21M3 12h2.5m13 0H21M5.6 5.6l1.8 1.8m9.2 9.2 1.8 1.8M5.6 18.4l1.8-1.8m9.2-9.2 1.8-1.8', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' }));
-    return svg;
-  }
+  const gearIcon = () => BR.icon('settings');
 
   function createView(tiers) {
     const { host, root } = BR.shadowHost('effort', CSS.effort);

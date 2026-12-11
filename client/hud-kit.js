@@ -11,6 +11,7 @@ const HudKit = (() => {
   // 1,000,000 -> "1M", 512,000 -> "512K", 1,048,576 -> "1M", 2,500,000 -> "2.5M"
   const fmtTok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n));
   const fmtFull = (n) => Math.round(n).toLocaleString('en-US');
+  const fmtAgo = (ms) => { const m = Math.round(ms / 60e3); return m < 1 ? 'just now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
 
   function ramp(stops, f) {
     f = clamp(f, 0, 1);
@@ -71,7 +72,8 @@ const HudKit = (() => {
       this.of.textContent = '/ ' + fmtTok(limit);
       if (limitChanged) restartClass(this.of, 'bump');
       if (f >= 0.8 && !wasHot) restartClass(this.btn, 'hot');
-      this.btn.title = `Context window: ${fmtFull(used)} of ${fmtFull(limit)} tokens (${Math.round(f * 100)}%)` + (this.info.compacted ? ', compacted since the last response' : '');
+      this.btn.title = `Context: ${fmtFull(used)} of ${fmtFull(limit)} tokens (${Math.round(f * 100)}%), compacts at ${fmtTok(limit)}`
+        + (this.info.modelMax ? `, model max ${fmtTok(this.info.modelMax)}` : '') + (this.info.compacted ? ', compacted since the last response' : '');
       if (!this.card.hidden) this.render(false);
     }
     toggle(force) {
@@ -107,8 +109,9 @@ const HudKit = (() => {
         this.big = svg;
         this.stack = el('div', 'stack');
         this.legend = el('div', 'legend');
+        this.facts = el('div', 'facts');
         this.foot = el('div', 'card-foot');
-        this.card.append(hdr, svg, this.stack, this.legend, this.foot);
+        this.card.append(hdr, svg, this.facts, this.stack, this.legend, this.foot);
         this.knobF = 0; this.shownPct = 0;
       } else {
         this.card.querySelector('.card-hdr span').textContent = this.model;
@@ -133,10 +136,21 @@ const HudKit = (() => {
         row.append(dot, el('span', null, p.label), el('em', null, fmtTok(p.tokens)));
         this.legend.append(row);
       });
-      const free = Math.max(0, this.limit - this.used);
+      const free = Math.max(0, this.limit - this.used), i = this.info;
+      const fact = (k, v, note) => { const row = el('div'); row.append(el('span', null, k), el('b', null, v)); if (note) row.append(el('em', null, note)); return row; };
+      const last = i.lastCompaction;
+      const lastTxt = last ? `${fmtAgo(Date.now() - last.at)}, ${fmtTok(last.from)} \u2192 ${fmtTok(last.to)}`
+        : (i.compacted || i.afterCompaction) ? 'Earlier in this conversation' : 'Not yet';
+      this.facts.replaceChildren(
+        fact('In use', `${fmtTok(this.used)}`, `${Math.round(f * 100)}%`),
+        fact('Compacts at', fmtTok(this.limit), `${fmtTok(free)} to go`),
+        ...(i.modelMax ? [fact('Model max', fmtTok(i.modelMax), i.maxOutput ? `replies up to ${fmtTok(i.maxOutput)}` : '')] : []),
+        fact('Last compacted', lastTxt),
+      );
       this.foot.className = 'card-foot' + (f >= 0.8 ? ' warn' : '');
-      this.foot.textContent = (this.info.compacted ? 'Compacted since the last response. ' : f >= 0.8 ? 'Close to the limit. ' : '')
-        + `${fmtTok(free)} free. ${fmtTok(this.limit)} is the limit Antigravity uses for this conversation: when it fills, older steps are summarised to make room. The model itself may accept more.`;
+      this.foot.textContent = (i.compacted ? 'Compacted since the last response. ' : f >= 0.8 ? 'Close to compaction. ' : '')
+        + `At ${fmtTok(this.limit)} Antigravity summarises older steps to make room, so usage drops and the chat carries on.`
+        + (i.modelMax > this.limit ? ` The model could hold ${fmtTok(i.modelMax)}; Antigravity compacts earlier to keep replies fast.` : '');
     }
   }
 
