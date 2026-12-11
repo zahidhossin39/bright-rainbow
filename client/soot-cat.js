@@ -238,7 +238,7 @@ const SootKit = (() => {
     render() {
       const r = this.rig, R = this.rigEls;
       this.box.style.transform = `translate3d(${this.x.toFixed(1)}px, ${(this.floor - F - this.air).toFixed(1)}px, 0)`;
-      const fx = Math.sign(r.flip || 1) * Math.max(0.16, Math.abs(r.flip));
+      const fx = Math.sign(r.flip || 1) * Math.max(0.5, Math.abs(r.flip));
       this.flipEl.style.transform = fx === 1 && r.flipY === 1 ? '' : `scale(${fx.toFixed(3)}, ${r.flipY.toFixed(3)})`;
       if (!this.standing) return;
       R.body.setAttribute('transform', `translate(0 ${r.by.toFixed(2)}) rotate(${r.pitch.toFixed(2)} ${r.px} ${r.py})`);
@@ -345,9 +345,11 @@ const SootKit = (() => {
     async turn(j, dir) {
       if (dir === this.facing) return;
       const from = this.rig.flip;
-      await this.tween(j, 210, (k) => { this.rig.flip = lerp(from, dir, easeIO(k)); this.rig.flipY = 1 - 0.07 * Math.sin(Math.PI * k); });
+      await this.tween(j, 180, (k) => { this.rig.flip = lerp(from, dir, easeIO(k)); this.rig.flipY = 1 - 0.05 * Math.sin(Math.PI * k); });
       this.setFacing(dir);
     }
+    // Turn to keep something in view when it slips behind (cats don't stare away from prey).
+    async faceToward(j, x) { if ((x - (this.x + 32)) * this.facing < -14) await this.turn(j, -this.facing); }
     setFacing(dir) { this.facing = dir; this.rig.flip = dir; this.rig.flipY = 1; this.host.classList.toggle('face-left', dir < 0); }
     // Gait pose for the current phase/speed (targets, blended in so gait changes never snap).
     gaitPose(dt, crouch) {
@@ -389,7 +391,7 @@ const SootKit = (() => {
         if (P < cx - hyst) want = -1; else if (P > cx + hyst) want = 1;
         const hostT = clamp(P - 32 - want * reach, lo, hi);
         if (turning) {
-          turning.t += dt / 0.2;
+          turning.t += dt / 0.18;
           const k = Math.min(1, turning.t);
           this.rig.flip = lerp(turning.from, turning.to, easeIO(k)); this.rig.flipY = 1 - 0.07 * Math.sin(Math.PI * k);
           this.phase = (this.phase + dt * 1.6) % 1; this.v = 6; this.gaitPose(dt, crouch);
@@ -832,7 +834,10 @@ const SootKit = (() => {
       for (let i = 0; i < bats; i++) {
         await this.chase(j, () => b.x, { max: 210, timeout: 5, until: ({ dist }) => dist < 5 && b.y > span.floor - R - 5 && Math.abs(b.vx) < 160 });
         this.stats.bats++;
-        await this.swat(j, () => { b.vx = this.facing * rand(120, 220); b.vy = -rand(100, 260); });
+        // Near a wall it hooks the ball back past itself instead of batting it into the wall.
+        const sp = this.span(), room = this.facing > 0 ? sp.hi - b.x : b.x - sp.lo;
+        const dir = room < 90 ? -this.facing : this.facing;
+        await this.swat(j, () => { b.vx = dir * rand(130, 230); b.vy = -rand(100, 260); });
         await this.wait(j, rand(180, 320)); // watch it bounce
       }
       // Finale: run it down, wiggle, pounce and pin it.
@@ -895,7 +900,9 @@ const SootKit = (() => {
       for (let a = 0; a < tries; a++) {
         // Stalk: low and slow until it's close and low enough to reach.
         await this.chase(j, () => p.x, { max: 17, acc: 40, crouch: 1, timeout: 5, until: ({ dist }) => dist < 55 && p.y > span.floor - 85 });
+        await this.faceToward(j, p.x);
         await this.wiggle(j, rand(600, 900));
+        await this.faceToward(j, p.x + v.x * 0.42);
         const T = 0.42, pred = { x: p.x + v.x * T, y: p.y + v.y * T };
         const h = clamp(span.floor - pred.y - 24, 12, 44);
         const dodge = Math.random() < (a === tries - 1 ? 0.55 : 0.85);
@@ -904,6 +911,7 @@ const SootKit = (() => {
           reach: true,
           onTakeoff: () => { if (dodge) setTimeout(() => { if (mode === 'wander') { mode = 'flee'; modeT = 0; } }, 140); },
         });
+        await this.faceToward(j, p.x);
         await this.frames(j, (dt, t) => { this.blend({ ha: -16, hy: -1 }, 1 - Math.exp(-dt * 10)); return t < 0.5; });
         this.bubble('say', '?');
         await this.wait(j, 500);
