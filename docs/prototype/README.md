@@ -3,7 +3,7 @@
 A web replica of Antigravity's home screen, used to design plugin UI before it ships into `client/`.
 
 ```powershell
-python -m http.server 5178 --bind 127.0.0.1 --directory prototype
+python -m http.server 5178 --bind 127.0.0.1 --directory docs/prototype
 ```
 
 Then open http://127.0.0.1:5178. Pages opened straight from disk (`file://`) don't run the scripts in some viewers, so use the server.

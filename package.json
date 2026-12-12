@@ -2,9 +2,18 @@
   "name": "bright-rainbow",
   "version": "0.1.0",
   "private": true,
-  "description": "Antigravity plugin: slingshot effort slider + 5h/weekly quota chips via a zero-dependency Node sidecar.",
+  "description": "Antigravity plugin: a slingshot effort picker, a live context and usage HUD, a cat that lives on the composer, and ink koi in the background. Zero-dependency Node sidecar.",
+  "author": "Zaid Hossain (https://zaidhossain.com)",
+  "homepage": "https://zaidhossain.com/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zahidhossin39/bright-rainbow.git"
+  },
+  "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node tests/e2e.mjs && node tests/relaunch-logic.test.mjs && node tests/shortcuts.test.mjs",
     "test:relaunch-helper": "node tests/relaunch-helper.test.mjs",

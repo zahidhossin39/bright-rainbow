@@ -1,7 +1,7 @@
 {
   "name": "bright-rainbow",
   "displayName": "Bright Rainbow",
-  "description": "Slingshot thinking-effort slider inside the Model Selector, plus live 5-hour and weekly quota chips in the composer.",
+  "description": "A slingshot effort picker in the model menu, a live context and usage HUD, a cat that lives on the composer, and ink koi swimming behind the page.",
   "version": "0.1.0",
   "logo": "assets/logo.svg",
   "author": {
