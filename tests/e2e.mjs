@@ -409,6 +409,9 @@ try {
     const after = await waitFor(`/Last compactedjust now, \\d+K \u2192 40K/.test(${HUD}.querySelector('.ctx-card').textContent)`, 6000);
     check('2.39: a compaction (usage falls sharply) is noted and saved', after && (await ev(`JSON.stringify(Object.values(__brightRainbow.saved.compactions || {})[0] || [])`)).includes('"to":40000'), await ev(`${HUD}.querySelector('.ctx-card').textContent.slice(0, 300)`));
     await ev(`__mock.usage239.estimatedTokensUsed = ${prevUsed}; 1`);
+    // A conversation that doesn't say which model it ran on: the model id comes from the selector.
+    await ev(`delete __mock.mine.executorMetadata; 1`);
+    check('2.39: model max still found when the conversation has no model info (selector modelId)', await waitFor(`/Model max1M/.test(${HUD}.querySelector('.ctx-card').textContent) && /replies up to 66K/.test(${HUD}.querySelector('.ctx-card').textContent)`, 6000), await ev(`${HUD}.querySelector('.ctx-card').textContent.slice(0, 300)`));
     await ev(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await mouse('mousePressed', 5, 5); await mouse('mouseReleased', 5, 5); await sleep(200);
   }
   {

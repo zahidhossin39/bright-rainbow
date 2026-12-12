@@ -169,7 +169,7 @@ const HudBar = (() => {
     const cfg = a.executorMetadata && a.executorMetadata.cascadeConfig;
     const plan = cfg && cfg.plannerConfig;
     const label = modelName();
-    const info = modelInfo(plan && plan.modelName, label);
+    const info = modelInfo(plan && plan.modelName, label) || modelInfo(selectedModelId(), null);
     const model = (info && info.name) || (plan && plan.modelName ? prettyModel(plan.modelName) : label);
     // Antigravity's own indicator says when the conversation was compacted since the last answer.
     const native = document.querySelector('[data-testid="context-usage-indicator"]');
@@ -237,6 +237,17 @@ const HudBar = (() => {
     BR.persist('compactions', compactLog);
   }
 
+  // The composer's model id ("gemini-4-neon-xhigh"), from the model selector's own props. Used when
+  // the conversation doesn't say which model it ran on (its label, "Extra High", isn't the catalog's).
+  const selectedModelId = () => {
+    const t = document.querySelector(TRIGGER);
+    let f = t && BR.fiberOf(t);
+    for (let i = 0; f && i < 30; i++, f = f.return) {
+      const m = f.memoizedProps && f.memoizedProps.selectedModel;
+      if (m && m.modelId) return m.modelId;
+    }
+    return null;
+  };
   const modelName = () => {
     const t = document.querySelector(TRIGGER);
     return t ? (t.textContent || '').replace(/\s+/g, ' ').replace(/\u2304|\u25BE/g, '').trim() : '';

@@ -127,6 +127,7 @@
     const svc = { retrieveUserQuotaSummary: async (force) => { if (force && typeof force === 'object') throw new Error('cannot encode field force_refresh to JSON: expected boolean, got object'); return ls.retrieveUserQuotaSummary(); },
       getAvailableModels: async () => { __mock.modelCalls = (__mock.modelCalls || 0) + 1; return { models: {
         'gemini-4-neon-high': { displayName: 'Gemini 4 Neon (High)', maxTokens: 1048576, maxOutputTokens: 262144, modelExperiments: { experiments: { CASCADE_USE_EXPERIMENT_CHECKPOINTER: { value: { case: 'stringValue', value: '{"max_token_limit": "512000", "token_threshold": "50000", "enabled": true}' } } } } },
+        'gemini-4-hydrogen-medium': { displayName: 'Gemini 4 Hydrogen (Medium)', maxTokens: 1048576, maxOutputTokens: 65536, modelExperiments: { experiments: { CASCADE_USE_EXPERIMENT_CHECKPOINTER: { value: { case: 'stringValue', value: '{"max_token_limit": "512000", "enabled": true}' } } } } },
         'claude-opus-5-5-high': { displayName: 'Claude Opus 5.5 (High)', maxTokens: 1000000, maxOutputTokens: 128000, modelExperiments: { experiments: { CASCADE_USE_EXPERIMENT_CHECKPOINTER: { value: { case: 'stringValue', value: '{"max_token_limit": "256000", "enabled": true}' } } } } },
       } }; } };
     const scripts = { agentScriptsEnabled: true, selectedAgentScriptItem: undefined, workspaceScriptsDir: 'file:///d%3A/proj/.agents/agents',
@@ -139,7 +140,7 @@
     const usage239 = { ...__mock.usage, maxContextTokens: 512000, tokenGroups: [...__mock.usage.tokenGroups, { type: 11, name: 'BROWSER_SNAPSHOTS', numTokens: 6000 }] };
     usage239.estimatedTokensUsed += 6000;
     __mock.usage239 = usage239;
-    const mine = { conversationId: '8c40ffbb-08e9-44a3-99da-ead69fc884a1', contextWindowUsage: usage239, executorMetadata: { cascadeConfig: { plannerConfig: { modelName: 'gemini-4-neon-high' }, checkpointConfig: { maxTokenLimit: 512000 } } } };
+    const mine = __mock.mine = { conversationId: '8c40ffbb-08e9-44a3-99da-ead69fc884a1', contextWindowUsage: usage239, executorMetadata: { cascadeConfig: { plannerConfig: { modelName: 'gemini-4-neon-high' }, checkpointConfig: { maxTokenLimit: 512000 } } } };
     const convoOther = { memoizedProps: {}, memoizedState: hook(0, hook(null, hook({ trueState: { state: { agentState: other } } }))) };
     const convo239 = { memoizedProps: {}, memoizedState: hook(0, hook(null, hook({ trueState: { state: { agentState: mine } } }))) };
     convoOther.sibling = convo239;
