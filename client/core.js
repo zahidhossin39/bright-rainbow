@@ -193,8 +193,8 @@ BR.hookStates = (fiber) => {
 
 // User-facing settings (the gear in the effort card).
 {
-  const SAVED_KEYS = ['sound', 'calm', 'cat', 'catColor', 'koi', 'guide'];
-  const defaults = { sound: true, calm: false, cat: true, catColor: 'black', koi: true, guide: 'short', shake: true, slowmo: true, hitStop: true, gravity: 1 };
+  const SAVED_KEYS = ['sound', 'calm', 'cat', 'catColor', 'koi', 'guide', 'effortStyle', 'effortColor'];
+  const defaults = { sound: true, calm: false, cat: true, catColor: 'black', koi: true, guide: 'short', effortStyle: 'slingshot', effortColor: 'periwinkle', shake: true, slowmo: true, hitStop: true, gravity: 1 };
   const fromDisk = BR.saved.settings && typeof BR.saved.settings === 'object' ? BR.saved.settings : {};
   BR.settings = Object.assign({}, defaults);
   for (const k of SAVED_KEYS) if (k in fromDisk && typeof fromDisk[k] === typeof defaults[k]) BR.settings[k] = fromDisk[k];

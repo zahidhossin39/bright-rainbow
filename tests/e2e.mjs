@@ -264,6 +264,92 @@ try {
   await click(calmRow.cx, calmRow.cy); // restore defaults
   await sleep(1700);
   check('cat comes back black when picked', (await ev(`(() => { const c = document.querySelectorAll('[data-bright-rainbow="cat"]'); return c.length === 1 && !c[0].shadowRoot.querySelector('.cat').classList.contains('white'); })()`)));
+
+  // 3 everyday/animated effort styles (Pill, Notch, Wave) + 8-color dark-tuned palette.
+  {
+    const styleBtn = (v) => rectOf(`${EFFORT}.querySelector('.gear-pop .seg[aria-label="Style"] [data-v="${v}"]')`);
+    const swBtn = (v) => rectOf(`${EFFORT}.querySelector('.gear-pop .swatches [data-v="${v}"]')`);
+    const toggleGear = async () => {
+      const g = await rectOf(`${EFFORT}.querySelector('.gear')`);
+      await click(g.cx, g.cy);
+      await sleep(100);
+    };
+
+    // 01 · Pill
+    const sb = await styleBtn('pill'); await click(sb.cx, sb.cy); await sleep(120);
+    check('Style switches to Pill and hides slingshot canvas',
+      (await ev(`__brightRainbow.settings.effortStyle`)) === 'pill' &&
+      (await ev(`!${EFFORT}.querySelector('[data-style="pill"]').hidden && ${EFFORT}.querySelector('.br-game').hidden`)));
+    const cyanSw = await swBtn('cyan'); await click(cyanSw.cx, cyanSw.cy); await sleep(80);
+    check('Cyan Mist swatch updates accent and persists',
+      (await ev(`__brightRainbow.settings.effortColor`)) === 'cyan' &&
+      (await ev(`document.querySelector('[data-bright-rainbow="effort"]').style.getPropertyValue('--pill-accent').trim()`)) === '#38bdf8');
+    const periSw = await swBtn('periwinkle'); await click(periSw.cx, periSw.cy); await sleep(80);
+    await toggleGear();
+    const trk = await rectOf(`${EFFORT}.querySelector('.pill-track')`);
+    await mouse('mouseMoved', trk.cx, trk.cy);
+    await mouse('mousePressed', trk.cx, trk.cy);
+    await mouse('mouseMoved', trk.x + trk.w - 10, trk.cy);
+    await sleep(60);
+    const previewVal = await ev(`${EFFORT}.querySelector('.effort-val').textContent`);
+    await mouse('mouseReleased', trk.x + trk.w - 10, trk.cy);
+    await sleep(120);
+    check('Pill slider previews while dragging and commits XHigh on release',
+      previewVal === 'Extra High' && (await lastCommit()) === 'Gemini 4 Hydrogen (XHigh)',
+      `${previewVal} | ${await lastCommit()}`);
+    await ev(`${EFFORT}.querySelector('.pill-track').focus()`);
+    await press('ArrowLeft', 'ArrowLeft', 37);
+    await sleep(100);
+    check('Pill ArrowLeft steps down to High and commits', (await lastCommit()) === 'Gemini 4 Hydrogen (High)', await lastCommit());
+    await shot('effort-pill-dark');
+
+    // 02 · Notch
+    await toggleGear();
+    const nb = await styleBtn('notch'); await click(nb.cx, nb.cy); await sleep(120);
+    await toggleGear();
+    check('Style switches to Notch rail',
+      (await ev(`__brightRainbow.settings.effortStyle`)) === 'notch' &&
+      (await ev(`!${EFFORT}.querySelector('[data-style="notch"]').hidden`)));
+    await ev(`${EFFORT}.querySelector('.notch-stage').focus()`);
+    await press('ArrowLeft', 'ArrowLeft', 37);
+    await sleep(100);
+    check('Notch ArrowLeft steps to Medium and commits', (await lastCommit()) === 'Gemini 4 Hydrogen (Medium)', await lastCommit());
+    await shot('effort-notch-dark');
+
+    // 08 · Wave + Heat Ramp dynamic palette
+    await toggleGear();
+    const wb = await styleBtn('wave'); await click(wb.cx, wb.cy); await sleep(120);
+    const heatSw = await swBtn('heat'); await click(heatSw.cx, heatSw.cy); await sleep(100);
+    await toggleGear();
+    check('Style switches to Wave with 19 equalizer bars',
+      (await ev(`__brightRainbow.settings.effortStyle`)) === 'wave' &&
+      (await ev(`${EFFORT}.querySelectorAll('.wave-bar').length`)) === 19);
+    const medColor = await ev(`document.querySelector('[data-bright-rainbow="effort"]').style.getPropertyValue('--pill-accent').trim()`);
+    await ev(`${EFFORT}.querySelector('.wave-stage').focus()`);
+    await press('End', 'End', 35);
+    await sleep(120);
+    const xhighColor = await ev(`document.querySelector('[data-bright-rainbow="effort"]').style.getPropertyValue('--pill-accent').trim()`);
+    check('Wave End commits XHigh and Heat Ramp shifts accent per tier',
+      (await lastCommit()) === 'Gemini 4 Hydrogen (XHigh)' && medColor === '#38bdf8' && xhighColor === '#fb7185',
+      `${medColor} -> ${xhighColor} | ${await lastCommit()}`);
+    await shot('effort-wave-dark');
+
+    // Narrow 344px containment + restore defaults
+    await viewport(360, 700);
+    await ev(`document.documentElement.style.setProperty('--pw', '344px')`);
+    await sleep(150);
+    const pPanel = await rectOf(`document.querySelector('[data-testid="model-selector-panel"]')`);
+    const pCard = await rectOf(`${EFFORT}.querySelector('.effort')`);
+    check('Wave/simple card fits a 344px narrow panel', pCard.x >= pPanel.x && pCard.x + pCard.w <= pPanel.x + pPanel.w + 0.5, JSON.stringify({ panel: pPanel.w, card: pCard.w }));
+    await viewport(900, 700);
+    await ev(`document.documentElement.style.removeProperty('--pw')`);
+    await toggleGear();
+    const backPeri = await swBtn('periwinkle'); await click(backPeri.cx, backPeri.cy); await sleep(80);
+    const backSl = await styleBtn('slingshot'); await click(backSl.cx, backSl.cy); await sleep(120);
+    await toggleGear();
+    check('Style switches back to Slingshot cleanly', (await ev(`__brightRainbow.settings.effortStyle`)) === 'slingshot' && (await ev(`!${EFFORT}.querySelector('.br-game').hidden`)));
+  }
+
   // ---- Soot's motion engine ----
   const SOOT = `__brightRainbow.debug.soot`;
   const STAGE = `document.querySelector('[data-bright-rainbow="catstage"]').shadowRoot`;

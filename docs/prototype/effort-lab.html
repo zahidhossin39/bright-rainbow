@@ -1,0 +1,1102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bright Rainbow · Thinking Effort Design Lab (10 Prototypes)</title>
+<style>
+  :root {
+    --page: #0e0e11;
+    --panel: #16161a;
+    --panel-elev: #1c1c22;
+    --border: #25252d;
+    --border-soft: rgba(255, 255, 255, 0.08);
+    --text: #f4f4f6;
+    --muted: #8e8e98;
+    --faint: #5b5b66;
+    --well: #101014;
+    --well-border: rgba(255, 255, 255, 0.10);
+    --tick: rgba(255, 255, 255, 0.28);
+    --tick-faint: rgba(255, 255, 255, 0.14);
+    --accent: #818cf8;
+    --accent-2: #a5b4fc;
+    --fill: rgba(129, 140, 248, 0.26);
+    --glow: rgba(129, 140, 248, 0.35);
+    --knob-text: #0b0b0e;
+    --card-w: 344px;
+    --is-light: 0;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--page); color: var(--text); font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; transition: background 0.2s, color 0.2s; min-height: 100vh; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+
+  /* Sticky Control Header */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in srgb, var(--page) 88%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+  }
+  .topbar-inner { max-width: 1360px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; justify-content: space-between; }
+  .brand { display: flex; flex-direction: column; gap: 2px; }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+  .brand h1 span.tag { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--fill); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+  .brand p { margin: 0; font-size: 12px; color: var(--muted); }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+  .ctrl-group { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 5px 9px; }
+  .ctrl-lbl { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .pill-btns { display: flex; gap: 3px; }
+  .pill-btn { padding: 4px 8px; border-radius: 7px; font-size: 11.5px; color: var(--muted); transition: background 0.14s, color 0.14s; white-space: nowrap; }
+  .pill-btn:hover { color: var(--text); background: var(--border-soft); }
+  .pill-btn.on { background: var(--panel-elev); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); font-weight: 600; }
+
+  .swatches { display: flex; align-items: center; gap: 6px; }
+  .swatch {
+    width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+    transition: transform 0.14s, box-shadow 0.14s; position: relative;
+  }
+  .swatch:hover { transform: scale(1.14); }
+  .swatch.on { outline: 2px solid var(--text); outline-offset: 2px; }
+  .swatch-name { font-size: 11.5px; color: var(--text); font-weight: 500; min-width: 72px; }
+
+  /* Grid */
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 22px 20px 60px; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0 14px; }
+  .sec-head h2 { margin: 0; font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .sec-head span { font-size: 12px; color: var(--faint); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(344px, var(--card-w)), 1fr)); gap: 18px; margin-bottom: 34px; justify-items: center; }
+
+  /* Realistic Antigravity Model Selector Card Shell */
+  .sample { width: 100%; max-width: var(--card-w); display: flex; flex-direction: column; gap: 8px; }
+  .sample-meta { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px; }
+  .sample-title { font-size: 12.5px; font-weight: 650; color: var(--text); }
+  .sample-kind { font-size: 11px; color: var(--muted); }
+  .sample-desc { font-size: 11.5px; color: var(--muted); margin: 0; padding: 0 2px; min-height: 32px; }
+
+  .ag-panel {
+    width: 100%; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .ag-model-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    font-size: 12.5px;
+  }
+  .ag-model-left { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+  .ag-spark { width: 14px; height: 14px; flex: none; }
+  .ag-model-tier { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+  .effort-box { padding: 11px 14px 12px; background: var(--panel-elev); }
+  .effort-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .effort-lbl { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+  .effort-val { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); transition: color 0.15s; }
+  .effort-val.is-aim { color: var(--accent); }
+
+  /* Shared Focus Ring */
+  .slider-focus:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 10px; }
+
+  /* 01: Dark-Tuned Matte Pill */
+  .d01-track {
+    position: relative; height: 26px; border-radius: 999px;
+    background: var(--well); border: 1px solid var(--well-border);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+    cursor: pointer; touch-action: none; user-select: none; overflow: hidden;
+  }
+  .d01-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px;
+    background: var(--fill); pointer-events: none;
+    transition: width 0.16s cubic-bezier(.22,1,.36,1), background 0.15s;
+  }
+  .d01-ticks { position: absolute; inset: 0; pointer-events: none; }
+  .d01-tick {
+    position: absolute; top: 50%; width: 1.5px; height: 7px; border-radius: 1px;
+    background: var(--tick); transform: translate(-50%, -50%);
+  }
+  .d01-thumb {
+    position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); transform: translate(-50%, -50%); pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.35), 0 0 10px var(--glow);
+    transition: left 0.16s cubic-bezier(.22,1,.36,1), transform 0.12s, background 0.15s;
+  }
+  .d01-track.drag .d01-fill, .d01-track.drag .d01-thumb { transition: background 0.15s; }
+  .d01-track.drag .d01-thumb { transform: translate(-50%, -50%) scale(1.1); }
+  .d-sublabels { display: flex; justify-content: space-between; margin-top: 6px; padding: 0 3px; font-size: 11px; color: var(--faint); }
+  .d-sublabels button { color: var(--faint); transition: color 0.12s; padding: 1px 3px; border-radius: 4px; }
+  .d-sublabels button:hover { color: var(--text); }
+  .d-sublabels button.on { color: var(--accent); font-weight: 600; }
+
+  /* 02: Precision Notch Rail */
+  .d02-stage { position: relative; height: 28px; display: flex; align-items: center; cursor: pointer; touch-action: none; user-select: none; }
+  .d02-rail { position: relative; width: 100%; height: 4px; border-radius: 999px; background: var(--well); border: 1px solid var(--well-border); }
+  .d02-fill { position: absolute; left: 0; top: -1px; bottom: -1px; border-radius: 999px; background: var(--accent); transition: width 0.16s cubic-bezier(.22,1,.36,1), background 0.15s; }
+  .d02-dot { position: absolute; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: var(--panel-elev); border: 1.5px solid var(--tick); transform: translate(-50%, -50%); transition: border-color 0.15s; }
+  .d02-dot.lit { border-color: var(--accent); background: var(--accent); }
+  .d02-thumb {
+    position: absolute; top: 50%; width: 10px; height: 20px; border-radius: 5px;
+    background: var(--text); border: 2px solid var(--accent);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4), 0 0 10px var(--glow);
+    transform: translate(-50%, -50%); pointer-events: none;
+    transition: left 0.16s cubic-bezier(.22,1,.36,1), transform 0.12s;
+  }
+  .d02-stage.drag .d02-fill, .d02-stage.drag .d02-thumb { transition: none; }
+  .d02-stage.drag .d02-thumb { transform: translate(-50%, -50%) scale(1.12); }
+
+  /* 03: Spring Segmented Pill */
+  .d03-seg {
+    position: relative; display: grid; grid-template-columns: repeat(4, 1fr);
+    padding: 3px; border-radius: 10px; background: var(--well); border: 1px solid var(--well-border);
+    user-select: none;
+  }
+  .d03-glider {
+    position: absolute; top: 3px; bottom: 3px; left: 3px;
+    width: calc((100% - 6px) / 4); border-radius: 7px;
+    background: var(--fill); border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+    box-shadow: 0 2px 10px var(--glow);
+    transition: transform 0.24s cubic-bezier(.22,1.15,.36,1), background 0.15s, border-color 0.15s;
+    pointer-events: none;
+  }
+  .d03-btn { position: relative; z-index: 1; height: 26px; font-size: 11.5px; font-weight: 500; color: var(--muted); transition: color 0.15s; }
+  .d03-btn:hover { color: var(--text); }
+  .d03-btn.on { color: var(--accent); font-weight: 650; }
+
+  /* 04: Fine Ruler Dial */
+  .d04-stage { position: relative; height: 32px; cursor: pointer; touch-action: none; user-select: none; }
+  .d04-ticks { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 8px 6px; pointer-events: none; }
+  .d04-t { width: 1.5px; height: 7px; border-radius: 1px; background: var(--tick-faint); transition: background 0.15s, height 0.15s; }
+  .d04-t.major { height: 13px; background: var(--tick); }
+  .d04-t.passed { background: color-mix(in srgb, var(--accent) 65%, transparent); }
+  .d04-needle {
+    position: absolute; bottom: 3px; width: 3px; height: 24px; border-radius: 99px;
+    background: var(--accent); box-shadow: 0 0 12px var(--glow);
+    transform: translateX(-50%); pointer-events: none;
+    transition: left 0.16s cubic-bezier(.22,1,.36,1), background 0.15s;
+  }
+  .d04-stage.drag .d04-needle { transition: background 0.15s; }
+
+  /* 05: 4-Cell Capsule Meter */
+  .d05-wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 4px 0; cursor: pointer; touch-action: none; user-select: none; }
+  .d05-cell {
+    height: 16px; border-radius: 999px; background: var(--well); border: 1px solid var(--well-border);
+    overflow: hidden; position: relative; transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+  }
+  .d05-cell:hover { transform: translateY(-1px); }
+  .d05-cell.lit {
+    background: var(--accent); border-color: color-mix(in srgb, var(--accent) 70%, white 15%);
+    box-shadow: 0 0 10px var(--glow);
+  }
+  .d05-cell.lit-soft { background: var(--fill); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+  /* 06: Liquid Mercury Pill (Animated stretch) */
+  .d06-track {
+    position: relative; height: 28px; border-radius: 999px;
+    background: var(--well); border: 1px solid var(--well-border);
+    cursor: pointer; touch-action: none; user-select: none; overflow: hidden;
+  }
+  .d06-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 18%, transparent), var(--fill));
+    pointer-events: none;
+  }
+  .d06-blob {
+    position: absolute; top: 50%; width: 20px; height: 20px; border-radius: 999px;
+    background: var(--accent); pointer-events: none;
+    box-shadow: 0 0 14px var(--glow), inset 0 1px 2px rgba(255,255,255,0.45);
+    will-change: transform, left;
+  }
+
+  /* 07: Micro-Hop Comet (Canvas) */
+  .d07-wrap { position: relative; height: 48px; margin-top: -6px; cursor: pointer; touch-action: none; user-select: none; }
+  .d07-wrap canvas { display: block; width: 100%; height: 48px; }
+
+  /* 08: Magnetic Wave Ticks */
+  .d08-stage {
+    position: relative; height: 34px; display: flex; align-items: flex-end; justify-content: space-between;
+    padding: 4px 8px; border-radius: 10px; background: var(--well); border: 1px solid var(--well-border);
+    cursor: pointer; touch-action: none; user-select: none;
+  }
+  .d08-bar {
+    width: 3px; height: 8px; border-radius: 99px; background: var(--tick);
+    transform-origin: bottom; pointer-events: none;
+    transition: height 0.14s cubic-bezier(.22,1,.36,1), background 0.14s, box-shadow 0.14s;
+  }
+  .d08-stage.drag .d08-bar { transition: background 0.1s; }
+
+  /* 09: Luminous Prism Bar */
+  .d09-track {
+    position: relative; height: 28px; border-radius: 999px;
+    background: var(--well); border: 1px solid var(--well-border);
+    cursor: pointer; touch-action: none; user-select: none; overflow: hidden;
+  }
+  .d09-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px;
+    background: linear-gradient(90deg, var(--fill), var(--accent));
+    box-shadow: 0 0 16px var(--glow);
+    transition: width 0.22s cubic-bezier(.22,1,.36,1);
+    overflow: hidden; pointer-events: none;
+  }
+  .d09-sheen {
+    position: absolute; top: 0; bottom: 0; width: 44px; left: -50px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+    transform: skewX(-20deg);
+    opacity: 0;
+  }
+  .d09-sheen.go { animation: sheenSweep 0.55s cubic-bezier(.22,1,.36,1); }
+  @keyframes sheenSweep {
+    0% { left: -45px; opacity: 0.9; }
+    100% { left: 110%; opacity: 0; }
+  }
+  .d09-thumb {
+    position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--accent);
+    transform: translate(-50%, -50%); pointer-events: none;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.4);
+    transition: left 0.22s cubic-bezier(.22,1,.36,1), transform 0.12s;
+  }
+  .d09-track.drag .d09-fill, .d09-track.drag .d09-thumb { transition: none; }
+
+  /* 10: Knurled Detent Switch */
+  .d10-stage {
+    position: relative; height: 30px; border-radius: 9px;
+    background: var(--well); border: 1px solid var(--well-border);
+    box-shadow: inset 0 2px 5px rgba(0,0,0,0.35);
+    cursor: pointer; touch-action: none; user-select: none;
+  }
+  .d10-groove {
+    position: absolute; left: 14px; right: 14px; top: 50%; height: 3px;
+    border-radius: 99px; background: var(--tick-faint); transform: translateY(-50%); pointer-events: none;
+  }
+  .d10-detent {
+    position: absolute; top: 50%; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--tick); transform: translate(-50%, -50%); pointer-events: none;
+  }
+  .d10-detent.on { background: var(--accent); box-shadow: 0 0 6px var(--glow); }
+  .d10-knob {
+    position: absolute; top: 50%; width: 26px; height: 22px; border-radius: 6px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--text) 16%, var(--panel-elev)), var(--panel));
+    border: 1px solid color-mix(in srgb, var(--accent) 65%, var(--border));
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4), 0 0 10px var(--glow);
+    transform: translate(-50%, -50%);
+    display: flex; align-items: center; justify-content: center; gap: 2.5px;
+    pointer-events: none;
+    transition: left 0.26s cubic-bezier(.22,1.28,.36,1), border-color 0.15s;
+  }
+  .d10-knob i { display: block; width: 1.5px; height: 10px; border-radius: 1px; background: var(--accent); opacity: 0.9; }
+  .d10-stage.drag .d10-knob { transition: border-color 0.15s; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1>Bright Rainbow · Effort Slider Lab <span class="tag">10 Prototypes</span></h1>
+        <p>Test dark-mode palettes and background surfaces live — drag, click, or use Arrow keys on any card.</p>
+      </div>
+      <div class="controls">
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Surface</span>
+          <div class="pill-btns" id="bg-btns"></div>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Palette</span>
+          <div class="swatches" id="pal-btns"></div>
+          <span class="swatch-name" id="pal-name"></span>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Width</span>
+          <div class="pill-btns" id="w-btns"></div>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Tick SFX</span>
+          <div class="pill-btns" id="sfx-btns"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="sec-head">
+      <h2>Minimal &amp; Everyday (01 – 05)</h2>
+      <span>Zero idle animation · crisp contrast on dark &amp; light</span>
+    </div>
+    <section class="grid" id="grid-minimal"></section>
+
+    <div class="sec-head">
+      <h2>Creative &amp; Animated (06 – 10)</h2>
+      <span>Spring physics, micro-hops, magnetic waves · 0 fps idle</span>
+    </div>
+    <section class="grid" id="grid-animated"></section>
+  </main>
+
+<script>
+(() => {
+  'use strict';
+
+  const TIERS = [
+    { key: 'low', short: 'Low', long: 'Low' },
+    { key: 'medium', short: 'Med', long: 'Medium' },
+    { key: 'high', short: 'High', long: 'High' },
+    { key: 'xhigh', short: 'XHigh', long: 'Extra High' },
+  ];
+
+  const SURFACES = [
+    { id: 'obsidian', name: 'Obsidian', light: false, page: '#0e0e11', panel: '#16161a', elev: '#1c1c22', border: '#26262f', text: '#f4f4f6', muted: '#8e8e98', faint: '#5b5b66', well: '#101014', wellB: 'rgba(255,255,255,0.10)', tick: 'rgba(255,255,255,0.30)', tickF: 'rgba(255,255,255,0.14)' },
+    { id: 'graphite', name: 'Graphite', light: false, page: '#14161b', panel: '#1c1f26', elev: '#222630', border: '#2e3340', text: '#f1f5f9', muted: '#94a3b8', faint: '#64748b', well: '#12151b', wellB: 'rgba(255,255,255,0.12)', tick: 'rgba(255,255,255,0.32)', tickF: 'rgba(255,255,255,0.15)' },
+    { id: 'midnight', name: 'Midnight', light: false, page: '#0a0d16', panel: '#111624', elev: '#161d30', border: '#232e4a', text: '#eef2ff', muted: '#8b99bd', faint: '#56648a', well: '#090d18', wellB: 'rgba(165,180,252,0.16)', tick: 'rgba(199,210,254,0.34)', tickF: 'rgba(199,210,254,0.14)' },
+    { id: 'espresso', name: 'Espresso', light: false, page: '#12100f', panel: '#1c1917', elev: '#231f1d', border: '#332d29', text: '#f5f0eb', muted: '#a89f96', faint: '#6e655e', well: '#100e0d', wellB: 'rgba(255,245,235,0.11)', tick: 'rgba(255,245,235,0.28)', tickF: 'rgba(255,245,235,0.13)' },
+    { id: 'paper', name: 'Light Paper', light: true, page: '#f5f2eb', panel: '#ffffff', elev: '#faf8f4', border: '#e5e1d8', text: '#1f2024', muted: '#6c6d75', faint: '#9a9ba3', well: '#efede7', wellB: 'rgba(0,0,0,0.10)', tick: 'rgba(0,0,0,0.28)', tickF: 'rgba(0,0,0,0.12)' },
+  ];
+
+  const PALETTES = [
+    { id: 'periwinkle', name: 'Periwinkle', dark: ['#818cf8', 'rgba(129,140,248,0.26)', 'rgba(129,140,248,0.36)'], light: ['#4f46e5', 'rgba(79,70,229,0.22)', 'rgba(79,70,229,0.25)'] },
+    { id: 'frost',      name: 'Frost Silver', dark: ['#f4f4f6', 'rgba(244,244,246,0.22)', 'rgba(244,244,246,0.26)'], light: ['#1f2024', 'rgba(31,32,36,0.16)', 'rgba(31,32,36,0.18)'] },
+    { id: 'coral',      name: 'Soft Coral', dark: ['#ff7a59', 'rgba(255,122,89,0.28)', 'rgba(255,122,89,0.36)'], light: ['#d94e14', 'rgba(217,78,20,0.26)', 'rgba(217,78,20,0.25)'] },
+    { id: 'cyan',       name: 'Cyan Mist', dark: ['#38bdf8', 'rgba(56,189,248,0.26)', 'rgba(56,189,248,0.34)'], light: ['#0284c7', 'rgba(2,132,199,0.22)', 'rgba(2,132,199,0.22)'] },
+    { id: 'mint',       name: 'Mint Sage', dark: ['#34d399', 'rgba(52,211,153,0.24)', 'rgba(52,211,153,0.32)'], light: ['#059669', 'rgba(5,150,105,0.22)', 'rgba(5,150,105,0.22)'] },
+    { id: 'gold',       name: 'Warm Gold', dark: ['#fbbf24', 'rgba(251,191,36,0.26)', 'rgba(251,191,36,0.34)'], light: ['#d97706', 'rgba(217,119,6,0.22)', 'rgba(217,119,6,0.24)'] },
+    { id: 'orchid',     name: 'Orchid', dark: ['#c084fc', 'rgba(192,132,252,0.26)', 'rgba(192,132,252,0.35)'], light: ['#9333ea', 'rgba(147,51,234,0.22)', 'rgba(147,51,234,0.24)'] },
+    { id: 'heat',       name: 'Heat Ramp', ramp: true,
+      stopsDark:  [['#94a3b8','rgba(148,163,184,0.24)','rgba(148,163,184,0.28)'], ['#38bdf8','rgba(56,189,248,0.25)','rgba(56,189,248,0.34)'], ['#fbbf24','rgba(251,191,36,0.26)','rgba(251,191,36,0.34)'], ['#fb7185','rgba(251,113,133,0.28)','rgba(251,113,133,0.38)']],
+      stopsLight: [['#64748b','rgba(100,116,139,0.20)','rgba(100,116,139,0.20)'], ['#0284c7','rgba(2,132,199,0.22)','rgba(2,132,199,0.22)'], ['#d97706','rgba(217,119,6,0.24)','rgba(217,119,6,0.24)'], ['#e11d48','rgba(225,29,72,0.24)','rgba(225,29,72,0.24)']]
+    },
+  ];
+
+  const state = { surface: 'obsidian', palette: 'periwinkle', width: 344, sfx: false };
+  const cards = [];
+
+  // Subtle Web Audio click on snap
+  let audioCtx = null;
+  function playTick(idx) {
+    if (!state.sfx) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340 + idx * 95, t);
+      osc.frequency.exponentialRampToValueAtTime(140, t + 0.035);
+      gain.gain.setValueAtTime(0.05, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.045);
+    } catch {}
+  }
+
+  function el(tag, attrs, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else n.setAttribute(k, v === true ? '' : String(v));
+    }
+    for (const kid of kids) if (kid) n.append(kid);
+    return n;
+  }
+
+  function resolveColors(idx) {
+    const surf = SURFACES.find((s) => s.id === state.surface) || SURFACES[0];
+    const pal = PALETTES.find((p) => p.id === state.palette) || PALETTES[0];
+    if (pal.ramp) {
+      const list = surf.light ? pal.stopsLight : pal.stopsDark;
+      return list[Math.max(0, Math.min(3, idx))];
+    }
+    return surf.light ? pal.light : pal.dark;
+  }
+
+  function applyGlobalTheme() {
+    const surf = SURFACES.find((s) => s.id === state.surface) || SURFACES[0];
+    const r = document.documentElement.style;
+    r.setProperty('--page', surf.page);
+    r.setProperty('--panel', surf.panel);
+    r.setProperty('--panel-elev', surf.elev);
+    r.setProperty('--border', surf.border);
+    r.setProperty('--border-soft', surf.light ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)');
+    r.setProperty('--text', surf.text);
+    r.setProperty('--muted', surf.muted);
+    r.setProperty('--faint', surf.faint);
+    r.setProperty('--well', surf.well);
+    r.setProperty('--well-border', surf.wellB);
+    r.setProperty('--tick', surf.tick);
+    r.setProperty('--tick-faint', surf.tickF);
+    r.setProperty('--card-w', state.width + 'px');
+    for (const c of cards) c.refreshColors();
+  }
+
+  function createShell(parent, { id, title, kind, desc, initial = 2, build }) {
+    let idx = initial;
+    let aim = -1;
+
+    const tierLabel = el('span', { class: 'ag-model-tier', text: TIERS[idx].long });
+    const valEl = el('span', { class: 'effort-val', text: TIERS[idx].long });
+    const spark = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    spark.setAttribute('viewBox', '0 0 24 24');
+    spark.setAttribute('class', 'ag-spark');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z');
+    path.setAttribute('fill', 'var(--accent)');
+    spark.append(path);
+
+    const mount = el('div');
+    const panel = el('div', { class: 'ag-panel' },
+      el('div', { class: 'ag-model-row' },
+        el('div', { class: 'ag-model-left' }, spark, el('span', { text: 'Gemini 4 Neon' })),
+        tierLabel
+      ),
+      el('div', { class: 'effort-box' },
+        el('div', { class: 'effort-hdr' }, el('span', { class: 'effort-lbl', text: 'Thinking effort' }), valEl),
+        mount
+      )
+    );
+    const card = el('article', { class: 'sample', 'data-design': id },
+      el('div', { class: 'sample-meta' },
+        el('span', { class: 'sample-title', text: title }),
+        el('span', { class: 'sample-kind', text: kind })
+      ),
+      panel,
+      el('p', { class: 'sample-desc', text: desc })
+    );
+    parent.append(card);
+
+    function applyColors(activeIdx) {
+      const [accent, fill, glow] = resolveColors(activeIdx);
+      panel.style.setProperty('--accent', accent);
+      panel.style.setProperty('--fill', fill);
+      panel.style.setProperty('--glow', glow);
+    }
+
+    function syncReadout() {
+      const shown = aim >= 0 ? aim : idx;
+      valEl.textContent = TIERS[shown].long;
+      valEl.classList.toggle('is-aim', aim >= 0 && aim !== idx);
+      tierLabel.textContent = TIERS[idx].long;
+      applyColors(shown);
+    }
+
+    const api = build(mount, {
+      initial: idx,
+      onPreview(nextAim) { aim = nextAim; syncReadout(); },
+      onCommit(nextIdx, quiet) {
+        const changed = nextIdx !== idx;
+        idx = nextIdx;
+        aim = -1;
+        syncReadout();
+        if (changed && !quiet) playTick(idx);
+      },
+    });
+    syncReadout();
+
+    cards.push({
+      refreshColors() {
+        applyColors(aim >= 0 ? aim : idx);
+        api.onTheme?.();
+      },
+    });
+  }
+
+  function bindLinearDrag(elNode, padPx, onMoveFrac, onReleaseFrac, onCancel) {
+    let dragging = false, pid = null;
+    const fracAt = (cx) => {
+      const r = elNode.getBoundingClientRect();
+      return Math.max(0, Math.min(1, (cx - r.left - padPx) / Math.max(1, r.width - padPx * 2)));
+    };
+    elNode.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      elNode.focus({ preventScroll: true });
+      dragging = true; pid = e.pointerId;
+      elNode.classList.add('drag');
+      try { elNode.setPointerCapture(pid); } catch {}
+      onMoveFrac(fracAt(e.clientX), e);
+    });
+    elNode.addEventListener('pointermove', (e) => {
+      if (!dragging || e.pointerId !== pid) return;
+      onMoveFrac(fracAt(e.clientX), e);
+    });
+    const end = (e, canceled) => {
+      if (!dragging || e.pointerId !== pid) return;
+      dragging = false;
+      elNode.classList.remove('drag');
+      try { if (elNode.hasPointerCapture(pid)) elNode.releasePointerCapture(pid); } catch {}
+      pid = null;
+      if (canceled) onCancel?.();
+      else onReleaseFrac(fracAt(e.clientX), e);
+    };
+    elNode.addEventListener('pointerup', (e) => end(e, false));
+    elNode.addEventListener('pointercancel', (e) => end(e, true));
+  }
+
+  function bindKeys(elNode, getIdx, commitIdx) {
+    elNode.addEventListener('keydown', (e) => {
+      const cur = getIdx();
+      let next = cur;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = Math.min(3, cur + 1);
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = Math.max(0, cur - 1);
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = 3;
+      else return;
+      e.preventDefault();
+      if (next !== cur) commitIdx(next);
+    });
+  }
+
+  function makeSublabels(onPick) {
+    const row = el('div', { class: 'd-sublabels' });
+    const btns = TIERS.map((t, i) => {
+      const b = el('button', { type: 'button', text: t.short });
+      b.addEventListener('click', () => onPick(i));
+      row.append(b);
+      return b;
+    });
+    return {
+      row,
+      sync(idx) { btns.forEach((b, i) => b.classList.toggle('on', i === idx)); },
+    };
+  }
+
+  const gMin = document.getElementById('grid-minimal');
+  const gAnim = document.getElementById('grid-animated');
+
+  // 01 · Dark-Tuned Matte Pill
+  createShell(gMin, {
+    id: '01', title: '01 · Dark-Tuned Matte Pill', kind: 'Minimal',
+    desc: 'Recessed dark channel with soft luminous fill, subtle ticks, and glowing circular knob.',
+    build(mount, { initial, onPreview, onCommit }) {
+      let cur = initial;
+      const fill = el('div', { class: 'd01-fill' });
+      const ticks = el('div', { class: 'd01-ticks' });
+      const thumb = el('div', { class: 'd01-thumb' });
+      const track = el('div', { class: 'd01-track slider-focus', tabindex: '0', role: 'slider', 'aria-label': 'Thinking effort' }, fill, ticks, thumb);
+      for (let i = 0; i < 4; i++) {
+        const tk = el('span', { class: 'd01-tick' });
+        tk.style.left = `calc(13px + (100% - 26px) * ${i / 3})`;
+        ticks.append(tk);
+      }
+      const setF = (f) => {
+        thumb.style.left = `calc(13px + (100% - 26px) * ${f})`;
+        fill.style.width = `calc(26px + (100% - 26px) * ${f})`;
+      };
+      const sub = makeSublabels((i) => { cur = i; setF(cur / 3); sub.sync(cur); onCommit(cur); });
+      mount.append(track, sub.row);
+      setF(cur / 3); sub.sync(cur);
+      bindLinearDrag(track, 13,
+        (f) => { setF(f); onPreview(Math.round(f * 3)); },
+        (f) => { cur = Math.round(f * 3); setF(cur / 3); sub.sync(cur); onCommit(cur); },
+        () => { setF(cur / 3); onPreview(-1); }
+      );
+      bindKeys(track, () => cur, (n) => { cur = n; setF(cur / 3); sub.sync(cur); onCommit(cur); });
+      return {};
+    },
+  });
+
+  // 02 · Precision Notch Rail
+  createShell(gMin, {
+    id: '02', title: '02 · Precision Notch Rail', kind: 'Minimal',
+    desc: 'Slim 4px track with lit detent dots and a vertical capsule thumb.',
+    build(mount, { initial, onPreview, onCommit }) {
+      let cur = initial;
+      const fill = el('div', { class: 'd02-fill' });
+      const rail = el('div', { class: 'd02-rail' }, fill);
+      const dots = [];
+      for (let i = 0; i < 4; i++) {
+        const d = el('span', { class: 'd02-dot' });
+        d.style.left = `${(i / 3) * 100}%`;
+        rail.append(d);
+        dots.push(d);
+      }
+      const thumb = el('div', { class: 'd02-thumb' });
+      const stage = el('div', { class: 'd02-stage slider-focus', tabindex: '0', role: 'slider', 'aria-label': 'Thinking effort' }, rail, thumb);
+      const sync = (f, snapIdx) => {
+        fill.style.width = `${f * 100}%`;
+        thumb.style.left = `calc(6px + (100% - 12px) * ${f})`;
+        dots.forEach((d, i) => d.classList.toggle('lit', i <= snapIdx));
+      };
+      const sub = makeSublabels((i) => { cur = i; sync(cur / 3, cur); sub.sync(cur); onCommit(cur); });
+      mount.append(stage, sub.row);
+      sync(cur / 3, cur); sub.sync(cur);
+      bindLinearDrag(stage, 6,
+        (f) => { const s = Math.round(f * 3); sync(f, s); onPreview(s); },
+        (f) => { cur = Math.round(f * 3); sync(cur / 3, cur); sub.sync(cur); onCommit(cur); },
+        () => { sync(cur / 3, cur); onPreview(-1); }
+      );
+      bindKeys(stage, () => cur, (n) => { cur = n; sync(cur / 3, cur); sub.sync(cur); onCommit(cur); });
+      return {};
+    },
+  });
+
+  // 03 · Spring Segmented Pill
+  createShell(gMin, {
+    id: '03', title: '03 · Spring Segmented Pill', kind: 'Minimal',
+    desc: 'One-tap 4-tier segmented control with a crisp gliding highlight pill.',
+    build(mount, { initial, onCommit }) {
+      let cur = initial;
+      const glider = el('div', { class: 'd03-glider' });
+      const seg = el('div', { class: 'd03-seg slider-focus', tabindex: '0', role: 'radiogroup', 'aria-label': 'Thinking effort' }, glider);
+      const btns = TIERS.map((t, i) => {
+        const b = el('button', { type: 'button', class: 'd03-btn', text: t.short });
+        b.addEventListener('click', () => { cur = i; sync(); onCommit(cur); });
+        seg.append(b);
+        return b;
+      });
+      const sync = () => {
+        glider.style.transform = `translateX(${cur * 100}%)`;
+        btns.forEach((b, i) => b.classList.toggle('on', i === cur));
+      };
+      mount.append(seg);
+      sync();
+      bindKeys(seg, () => cur, (n) => { cur = n; sync(); onCommit(cur); });
+      return {};
+    },
+  });
+
+  // 04 · Fine Ruler Dial
+  createShell(gMin, {
+    id: '04', title: '04 · Fine Ruler Dial', kind: 'Minimal',
+    desc: 'Camera-dial tick ruler with a crisp glowing needle indicator.',
+    build(mount, { initial, onPreview, onCommit }) {
+      let cur = initial;
+      const ticksWrap = el('div', { class: 'd04-ticks' });
+      const bars = [];
+      for (let i = 0; i < 19; i++) {
+        const b = el('span', { class: 'd04-t' + (i % 6 === 0 ? ' major' : '') });
+        ticksWrap.append(b);
+        bars.push(b);
+      }
+      const needle = el('div', { class: 'd04-needle' });
+      const stage = el('div', { class: 'd04-stage slider-focus', tabindex: '0', role: 'slider', 'aria-label': 'Thinking effort' }, ticksWrap, needle);
+      const sync = (f) => {
+        needle.style.left = `calc(8px + (100% - 16px) * ${f})`;
+        const cut = Math.round(f * 18);
+        bars.forEach((b, i) => b.classList.toggle('passed', i <= cut));
+      };
+      const sub = makeSublabels((i) => { cur = i; sync(cur / 3); sub.sync(cur); onCommit(cur); });
+      mount.append(stage, sub.row);
+      sync(cur / 3); sub.sync(cur);
+      bindLinearDrag(stage, 8,
+        (f) => { sync(f); onPreview(Math.round(f * 3)); },
+        (f) => { cur = Math.round(f * 3); sync(cur / 3); sub.sync(cur); onCommit(cur); },
+        () => { sync(cur / 3); onPreview(-1); }
+      );
+      bindKeys(stage, () => cur, (n) => { cur = n; sync(cur / 3); sub.sync(cur); onCommit(cur); });
+      return {};
+    },
+  });
+
+  // 05 · 4-Cell Capsule Meter
+  createShell(gMin, {
+    id: '05', title: '05 · 4-Cell Capsule Meter', kind: 'Minimal',
+    desc: 'Four capsule cells matching Bright Rainbow’s 5h/Weekly meter style.',
+    build(mount, { initial, onPreview, onCommit }) {
+      let cur = initial;
+      const wrap = el('div', { class: 'd05-wrap slider-focus', tabindex: '0', role: 'slider', 'aria-label': 'Thinking effort' });
+      const cells = TIERS.map(() => {
+        const c = el('div', { class: 'd05-cell' });
+        wrap.append(c);
+        return c;
+      });
+      const sync = (active, hoverIdx = -1) => {
+        cells.forEach((c, i) => {
+          c.classList.toggle('lit', i <= active);
+          c.classList.toggle('lit-soft', hoverIdx > active && i > active && i <= hoverIdx);
+        });
+      };
+      const sub = makeSublabels((i) => { cur = i; sync(cur); sub.sync(cur); onCommit(cur); });
+      mount.append(wrap, sub.row);
+      sync(cur); sub.sync(cur);
+      bindLinearDrag(wrap, 12,
+        (f) => { const s = Math.round(f * 3); sync(s); onPreview(s); },
+        (f) => { cur = Math.round(f * 3); sync(cur); sub.sync(cur); onCommit(cur); },
+        () => { sync(cur); onPreview(-1); }
+      );
+      cells.forEach((c, i) => {
+        c.addEventListener('pointerenter', () => sync(cur, i));
+        c.addEventListener('pointerleave', () => sync(cur, -1));
+      });
+      bindKeys(wrap, () => cur, (n) => { cur = n; sync(cur); sub.sync(cur); onCommit(cur); });
+      return {};
+    },
+  });
+
+  // 06 · Liquid Mercury Pill (Velocity stretch + spring snap)
+  createShell(gAnim, {
+    id: '06', title: '06 · Liquid Mercury Pill', kind: 'Animated',
+    desc: 'Elastic pill blob stretches in the direction of pull and squishes cleanly on snap.',
+    build(mount, { initial, onPreview, onCommit }) {
+      let cur = initial;
+      let pos = initial / 3, vel = 0, target = initial / 3, dragging = false, raf = 0, lastT = 0;
+      const fill = el('div', { class: 'd06-fill' });
+      const blob = el('div', { class: 'd06-blob' });
+      const track = el('div', { class: 'd06-track slider-focus', tabindex: '0', role: 'slider', 'aria-label': 'Thinking effort' }, fill, blob);
+      const sub = makeSublabels((i) => { cur = i; target = cur / 3; kick(); sub.sync(cur); onCommit(cur); });
+      mount.append(track, sub.row);
+
+      function render(stretch) {
+        const sx = 1 + Math.min(0.65, Math.abs(stretch));
+        const sy = 1 / Math.sqrt(sx);
+        blob.style.left = `calc(14px + (100% - 28px) * ${pos})`;
+        blob.style.transform = `translate(-50%, -50%) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+        fill.style.width = `calc(28px + (100% - 28px) * ${Math.max(0, pos)})`;
+      }
+      function step(now) {
+        const dt = Math.min(0.032, lastT ? (now - lastT) / 1000 : 0.016);
+        lastT = now;
+        if (!dragging) {
+          const force = (target - pos) * 240;
+          vel = (vel + force * dt) * Math.exp(-16 * dt);
+          pos += vel * dt;
+          render(vel * 0.14);
+          if (Math.abs(target - pos) < 0.001 && Math.abs(vel) < 0.005) {
+            pos = target; vel = 0; render(0); raf = 0; return;
+          }
+        } else {
+          vel *= 0.72;
+          render(vel * 0.08);
+          if (Math.abs(vel) < 0.01) { render(0); raf = 0; return; }
+        }
+        raf = requestAnimationFrame(step);
+      }
+      function kick() { if (!raf) { lastT = 0; raf = requestAnimationFrame(step); } }
+      render(0); sub.sync(cur);
+
+      bindLinearDrag(track, 14,
+        (f) => {
+          dragging = true;
+          vel = (f - pos) * 18;
+          pos = f; target = f;
+          onPreview(Math.round(f * 3));
+          kick();
+        },
+        (f) => {
+          dragging = false;
+          cur = Math.round(f * 3);
+          target = cur / 3;
+          sub.sync(cur);
+          onCommit(cur);
+          kick();
+        },
+        () => { dragging = false; target = cur / 3; onPreview(-1); kick(); }
+      );
+      bindKeys(track, () => cur, (n) => { cur = n; target = cur / 3; sub.sync(cur); onCommit(cur); kick(); });
+      return {};
+    },
+  });
+
+  // 07 · Micro-Hop Comet (Canvas parabolic bead hop + comet trail, 0fps idle)
+  createShell(gAnim, {
+    id: '07', title: '07 · Micro-Hop Comet', kind: 'Animated',
+    desc: 'Quiet minimal rail where the bead hops in a low arc with a soft comet trail.',
+    build(mount, { initial, onPreview, onCommit }) {
+      let cur = initial, preview = -1;
+      const wrap = el('div', { class: 'd07-wrap slider-focus', tabindex: '0', role: 'slider', 'aria-label': 'Thinking effort' });
+      const cv = el('canvas');
+      wrap.append(cv);
+      const sub = makeSublabels((i) => hopTo(i));
+      mount.append(wrap, sub.row);
+
+      let W = 316, H = 48, dpr = 1, raf = 0;
+      let anim = null; // { fromX, toX, t0, dur, apex }
+      let ring = null; // { x, t0, dur }
+      const trail = [];
+
+      const xFor = (f) => 12 + (W - 24) * f;
+      const cssVar = (name) => getComputedStyle(mount).getPropertyValue(name).trim();
+
+      function draw(now = performance.now()) {
+        const w = wrap.clientWidth || 316, h = 48;
+        dpr = Math.max(1, window.devicePixelRatio || 1);
+        if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+          W = w; H = h; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+        }
+        const g = cv.getContext('2d');
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, W, H);
+
+        const accent = cssVar('--accent') || '#818cf8';
+        const well = cssVar('--well') || '#101014';
+        const tick = cssVar('--tick') || 'rgba(255,255,255,0.3)';
+        const railY = 34;
+
+        // Rail + stop dots
+        g.fillStyle = well;
+        g.beginPath(); g.roundRect(10, railY - 2, W - 20, 4, 2); g.fill();
+        let bx = xFor((preview >= 0 ? preview : cur) / 3);
+        let by = railY;
+
+        if (anim) {
+          const p = Math.min(1, (now - anim.t0) / anim.dur);
+          const u = 1 - Math.pow(1 - p, 1.4);
+          bx = anim.fromX + (anim.toX - anim.fromX) * u;
+          by = railY - Math.sin(Math.PI * u) * anim.apex;
+          trail.push({ x: bx, y: by, a: 1 });
+          if (trail.length > 9) trail.shift();
+          if (p >= 1) {
+            ring = { x: anim.toX, t0: now, dur: 280 };
+            anim = null;
+          }
+        }
+
+        // Active fill up to bead X
+        g.fillStyle = accent;
+        g.globalAlpha = 0.35;
+        g.beginPath(); g.roundRect(10, railY - 2, Math.max(4, bx - 10), 4, 2); g.fill();
+        g.globalAlpha = 1;
+
+        for (let i = 0; i < 4; i++) {
+          const sx = xFor(i / 3);
+          g.fillStyle = i <= (preview >= 0 ? preview : cur) ? accent : tick;
+          g.beginPath(); g.arc(sx, railY, 2.3, 0, Math.PI * 2); g.fill();
+        }
+
+        // Comet trail
+        for (let i = 0; i < trail.length; i++) {
+          const pt = trail[i];
+          pt.a *= 0.84;
+          g.globalAlpha = pt.a * 0.45;
+          g.fillStyle = accent;
+          g.beginPath(); g.arc(pt.x, pt.y, 1.5 + (i / trail.length) * 2.5, 0, Math.PI * 2); g.fill();
+        }
+        g.globalAlpha = 1;
+        while (trail.length && trail[0].a < 0.04) trail.shift();
+
+        // Impact ring
+        if (ring) {
+          const rp = Math.min(1, (now - ring.t0) / ring.dur);
+          g.globalAlpha = (1 - rp) * 0.65;
+          g.strokeStyle = accent;
+          g.lineWidth = 1.8;
+          g.beginPath(); g.arc(ring.x, railY, 5 + rp * 12, 0, Math.PI * 2); g.stroke();
+          g.globalAlpha = 1;
+          if (rp >= 1) ring = null;
+        }
+
+        // Bead
+        g.fillStyle = accent;
+        g.shadowColor = accent; g.shadowBlur = 10;
+        g.beginPath(); g.arc(bx, by, 5.5, 0, Math.PI * 2); g.fill();
+        g.shadowBlur = 0;
+        g.fillStyle = '#ffffff';
+        g.beginPath(); g.arc(bx, by, 2.1, 0, Math.PI * 2); g.fill();
+
+        if (anim || ring || trail.length) {
+          raf = requestAnimationFrame(draw);
+        } else {
+          raf = 0;
+        }
+      }
+
+      function kick() { if (!raf) raf = requestAnimationFrame(draw); }
+      function hopTo(nextIdx) {
+        const fromX = xFor(cur / 3), toX = xFor(nextIdx / 3);
+        const dist = Math.abs(toX - fromX);
+        if (dist > 2) {
+          anim = { fromX, toX, t0: performance.now(), dur: 220 + dist * 0.45, apex: Math.min(24, 10 + dist * 0.07) };
+        }
+        cur = nextIdx;
+        preview = -1;
+        sub.sync(cur);
+        onCommit(cur);
+        kick();
+      }
+
+      sub.sync(cur);
+      new ResizeObserver(() => draw()).observe(wrap);
+      bindLinearDrag(wrap, 12,
+        (f) => { preview = Math.round(f * 3); onPreview(preview); kick(); },
+        (f) => { hopTo(Math.round(f * 3)); },
+        () => { preview = -1; onPreview(-1); kick(); }
+      );
+      bindKeys(wrap, () => cur, hopTo);
+      return { onTheme: () => draw() };
+    },
+  });
+
+  // 08 · Magnetic Wave Ticks
+  createShell(gAnim, {
+    id: '08', title: '08 · Magnetic Wave Ticks', kind: 'Animated',
+    desc: '19 vertical bars ripple smoothly in a bell curve toward your cursor and active tier.',
+    build(mount, { initial, onPreview, onCommit }) {
+      let cur = initial, hoverFrac = -1, dragging = false;
+      const stage = el('div', { class: 'd08-stage slider-focus', tabindex: '0', role: 'slider', 'aria-label': 'Thinking effort' });
+      const N = 19;
+      const bars = Array.from({ length: N }, () => {
+        const b = el('span', { class: 'd08-bar' });
+        stage.append(b);
+        return b;
+      });
+      const sub = makeSublabels((i) => { cur = i; renderWave(cur / 3); sub.sync(cur); onCommit(cur); });
+      mount.append(stage, sub.row);
+
+      function renderWave(focusFrac) {
+        const f = focusFrac >= 0 ? focusFrac : cur / 3;
+        const activePos = f * (N - 1);
+        bars.forEach((b, i) => {
+          const dist = Math.abs(i - activePos);
+          const wave = Math.exp(-(dist * dist) / 4.2);
+          const h = 7 + wave * 17 + (i % 6 === 0 ? 2 : 0);
+          b.style.height = h.toFixed(1) + 'px';
+          const lit = i <= Math.round(activePos);
+          if (dist < 0.75) {
+            b.style.background = 'var(--accent)';
+            b.style.boxShadow = '0 0 8px var(--glow)';
+          } else if (lit) {
+            b.style.background = 'color-mix(in srgb, var(--accent) 55%, var(--tick))';
+            b.style.boxShadow = 'none';
+          } else {
+            b.style.background = 'var(--tick-faint)';
+            b.style.boxShadow = 'none';
+          }
+        });
+      }
+      renderWave(-1); sub.sync(cur);
+
+      stage.addEventListener('pointermove', (e) => {
+        if (dragging) return;
+        const r = stage.getBoundingClientRect();
+        hoverFrac = Math.max(0, Math.min(1, (e.clientX - r.left - 8) / Math.max(1, r.width - 16)));
+        renderWave(hoverFrac);
+      });
+      stage.addEventListener('pointerleave', () => { if (!dragging) { hoverFrac = -1; renderWave(-1); } });
+
+      bindLinearDrag(stage, 8,
+        (f) => { dragging = true; renderWave(f); onPreview(Math.round(f * 3)); },
+        (f) => { dragging = false; cur = Math.round(f * 3); renderWave(-1); sub.sync(cur); onCommit(cur); },
+        () => { dragging = false; renderWave(-1); onPreview(-1); }
+      );
+      bindKeys(stage, () => cur, (n) => { cur = n; renderWave(-1); sub.sync(cur); onCommit(cur); });
+      return {};
+    },
+  });
+
+  // 09 · Luminous Prism Bar
+  createShell(gAnim, {
+    id: '09', title: '09 · Luminous Prism Bar', kind: 'Animated',
+    desc: 'Frosted dark pill with glowing gradient bar and a light sheen sweep on commit.',
+    build(mount, { initial, onPreview, onCommit }) {
+      let cur = initial;
+      const sheen = el('div', { class: 'd09-sheen' });
+      const fill = el('div', { class: 'd09-fill' }, sheen);
+      const thumb = el('div', { class: 'd09-thumb' });
+      const track = el('div', { class: 'd09-track slider-focus', tabindex: '0', role: 'slider', 'aria-label': 'Thinking effort' }, fill, thumb);
+      const sub = makeSublabels((i) => { cur = i; setF(cur / 3, true); sub.sync(cur); onCommit(cur); });
+      mount.append(track, sub.row);
+
+      function sweep() {
+        sheen.classList.remove('go');
+        void sheen.offsetWidth;
+        sheen.classList.add('go');
+      }
+      function setF(f, withSheen) {
+        thumb.style.left = `calc(14px + (100% - 28px) * ${f})`;
+        fill.style.width = `calc(28px + (100% - 28px) * ${f})`;
+        if (withSheen) sweep();
+      }
+      setF(cur / 3, false); sub.sync(cur);
+
+      bindLinearDrag(track, 14,
+        (f) => { setF(f, false); onPreview(Math.round(f * 3)); },
+        (f) => { cur = Math.round(f * 3); setF(cur / 3, true); sub.sync(cur); onCommit(cur); },
+        () => { setF(cur / 3, false); onPreview(-1); }
+      );
+      bindKeys(track, () => cur, (n) => { cur = n; setF(cur / 3, true); sub.sync(cur); onCommit(cur); });
+      return {};
+    },
+  });
+
+  // 10 · Knurled Detent Switch
+  createShell(gAnim, {
+    id: '10', title: '10 · Knurled Detent Switch', kind: 'Animated',
+    desc: 'Machined tactile switch knob with spring overshoot bounce into recessed detents.',
+    build(mount, { initial, onPreview, onCommit }) {
+      let cur = initial;
+      const groove = el('div', { class: 'd10-groove' });
+      const detents = Array.from({ length: 4 }, (_, i) => {
+        const d = el('span', { class: 'd10-detent' });
+        d.style.left = `calc(18px + (100% - 36px) * ${i / 3})`;
+        return d;
+      });
+      const knob = el('div', { class: 'd10-knob' }, el('i'), el('i'), el('i'));
+      const stage = el('div', { class: 'd10-stage slider-focus', tabindex: '0', role: 'slider', 'aria-label': 'Thinking effort' }, groove, ...detents, knob);
+      const sub = makeSublabels((i) => { cur = i; sync(cur / 3, cur); sub.sync(cur); onCommit(cur); });
+      mount.append(stage, sub.row);
+
+      function sync(f, snapIdx) {
+        knob.style.left = `calc(18px + (100% - 36px) * ${f})`;
+        detents.forEach((d, i) => d.classList.toggle('on', i === snapIdx));
+      }
+      sync(cur / 3, cur); sub.sync(cur);
+
+      bindLinearDrag(stage, 18,
+        (f) => { const s = Math.round(f * 3); sync(f, s); onPreview(s); },
+        (f) => { cur = Math.round(f * 3); sync(cur / 3, cur); sub.sync(cur); onCommit(cur); },
+        () => { sync(cur / 3, cur); onPreview(-1); }
+      );
+      bindKeys(stage, () => cur, (n) => { cur = n; sync(cur / 3, cur); sub.sync(cur); onCommit(cur); });
+      return {};
+    },
+  });
+
+  // Topbar controls
+  const bgWrap = document.getElementById('bg-btns');
+  SURFACES.forEach((s) => {
+    const b = el('button', { type: 'button', class: 'pill-btn' + (s.id === state.surface ? ' on' : ''), text: s.name });
+    b.addEventListener('click', () => {
+      state.surface = s.id;
+      [...bgWrap.children].forEach((c) => c.classList.remove('on'));
+      b.classList.add('on');
+      applyGlobalTheme();
+    });
+    bgWrap.append(b);
+  });
+
+  const palWrap = document.getElementById('pal-btns');
+  const palName = document.getElementById('pal-name');
+  PALETTES.forEach((p) => {
+    const b = el('button', { type: 'button', class: 'swatch' + (p.id === state.palette ? ' on' : ''), title: p.name, 'aria-label': p.name });
+    b.style.background = p.ramp
+      ? 'linear-gradient(135deg, #38bdf8, #fbbf24, #fb7185)'
+      : p.dark[0];
+    b.addEventListener('click', () => {
+      state.palette = p.id;
+      palName.textContent = p.name;
+      [...palWrap.children].forEach((c) => c.classList.remove('on'));
+      b.classList.add('on');
+      applyGlobalTheme();
+    });
+    palWrap.append(b);
+  });
+  palName.textContent = PALETTES[0].name;
+
+  const wWrap = document.getElementById('w-btns');
+  [344, 420].forEach((w) => {
+    const b = el('button', { type: 'button', class: 'pill-btn' + (w === state.width ? ' on' : ''), text: w + 'px' });
+    b.addEventListener('click', () => {
+      state.width = w;
+      [...wWrap.children].forEach((c) => c.classList.remove('on'));
+      b.classList.add('on');
+      applyGlobalTheme();
+    });
+    wWrap.append(b);
+  });
+
+  const sfxWrap = document.getElementById('sfx-btns');
+  [['Off', false], ['On', true]].forEach(([lbl, val]) => {
+    const b = el('button', { type: 'button', class: 'pill-btn' + (val === state.sfx ? ' on' : ''), text: lbl });
+    b.addEventListener('click', () => {
+      state.sfx = val;
+      [...sfxWrap.children].forEach((c) => c.classList.remove('on'));
+      b.classList.add('on');
+    });
+    sfxWrap.append(b);
+  });
+
+  applyGlobalTheme();
+})();
+</script>
+</body>
+</html>
